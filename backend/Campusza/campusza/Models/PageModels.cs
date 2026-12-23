@@ -262,25 +262,6 @@ namespace Campusza.Models.Campusza
         public string appinvitestatus { get; set; } = "not_invited";
     }
 
-    // --- Admin Terms ---
-    public class AdminTermsPageRes
-    {
-        public List<AdminTermRowItem> terms { get; set; } = new();
-        public List<ReferenceValueItem> referencevalues { get; set; } = new();
-    }
-
-    public class AdminTermRowItem
-    {
-        public string id { get; set; } = "";
-        public string name { get; set; } = "";
-        public string startdate { get; set; } = "";
-        public string enddate { get; set; } = "";
-        public string status { get; set; } = "";
-        public string academicyear { get; set; } = "";
-        public string academicyearname { get; set; } = "";
-        public string description { get; set; } = "";
-    }
-
     // --- Admin Classes (list view) ---
     public class AdminClassesPageRes
     {
@@ -373,6 +354,18 @@ namespace Campusza.Models.Campusza
         public AdmissionNumberSettings admissionnumber { get; set; } = new();
         public OrganizationBrandingItem organization { get; set; } = new();
         public string halfdaylatestend { get; set; } = "12:00";
+    }
+
+    public class AdminTermRowItem
+    {
+        public string id { get; set; } = "";
+        public string name { get; set; } = "";
+        public string startdate { get; set; } = "";
+        public string enddate { get; set; } = "";
+        public string status { get; set; } = "";
+        public string academicyear { get; set; } = "";
+        public string academicyearname { get; set; } = "";
+        public string description { get; set; } = "";
     }
 
     // --- Admin Onboarding ---

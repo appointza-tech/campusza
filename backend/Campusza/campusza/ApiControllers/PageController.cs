@@ -112,14 +112,6 @@ namespace Campusza.Controllers.Campusza
             return Ok(result);
         }
 
-        [HttpPost("GetAdminTermsPage")]
-        public async Task<ActionResult<ActionRes<CampusModels.AdminTermsPageRes>>> GetAdminTermsPage(ActionReq<CampusModels.PageReq> req)
-        {
-            ActionRes<CampusModels.AdminTermsPageRes> result = new ActionRes<CampusModels.AdminTermsPageRes>();
-            result.item = await pageService.GetAdminTermsPage(req.item);
-            return Ok(result);
-        }
-
         [HttpPost("GetAdminClassesPage")]
         public async Task<ActionResult<ActionRes<CampusModels.AdminClassesPageRes>>> GetAdminClassesPage(ActionReq<CampusModels.PageReq> req)
         {

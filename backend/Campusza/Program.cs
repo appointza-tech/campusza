@@ -155,9 +155,6 @@ namespace Campusza
             AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
             builder.Services.AddScoped<IDbProvider, PostgreSQLProvider>();
             builder.Services.AddCustomServices();
-            
-            // B2B Services
-            builder.Services.AddHttpClient<Campusza.integrations.Authentication.Services.IB2BClientService, Campusza.integrations.Authentication.Services.B2BClientService>();
             builder.Services.Configure<CookiePolicyOptions>(options =>
             {
                 options.MinimumSameSitePolicy = SameSiteMode.Unspecified;
@@ -226,29 +223,7 @@ namespace Campusza
             app.UseDefaultFiles();
             app.UseStaticFiles();
             app.UseMiddleware<MobileRedirectMiddleware>();
-            
-            // ✅ MIDDLEWARE FOR /api/b2b (B2B server-to-server authentication)
-            app.UseMiddleware<Campusza.integrations.Authentication.Middlewares.ServerToServerAuthMiddleware>();
-        // Extract organization from subdomain
             app.UseRouting();
-            
-            // Map specific MVC routes that should be handled by controllers
-            app.MapControllerRoute(
-                name: "services",
-                pattern: "services",
-                defaults: new { controller = "Home", action = "Services" });
-
-            app.MapControllerRoute(
-                name: "explore-services",
-                pattern: "explore-services",
-                defaults: new { controller = "Home", action = "ExploreServices" });
-
-            app.MapControllerRoute(
-                name: "explore",
-                pattern: "explore",
-                defaults: new { controller = "Home", action = "Services" });
-
-            // Map API routes - these should be handled by API controllers
             app.MapControllers();
 
             // Root "/" is served by MapFallback (wwwroot/index.html) when the SPA is published there.

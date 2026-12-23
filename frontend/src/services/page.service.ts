@@ -161,10 +161,6 @@ class PageService {
         return fetchPage<Record<string, unknown>>('GetAdminStaffPage', orgReq());
     }
 
-    getAdminTermsPage() {
-        return fetchPage<Record<string, unknown>>('GetAdminTermsPage', orgReq());
-    }
-
     getAdminClassesPage() {
         return fetchPage<Record<string, unknown>>('GetAdminClassesPage', orgReq());
     }

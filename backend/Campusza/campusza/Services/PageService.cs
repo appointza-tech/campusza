@@ -1154,43 +1154,6 @@ namespace Campusza.Services.Campusza
             };
         }
 
-        public async Task<AdminTermsPageRes> GetAdminTermsPage(PageReq req)
-        {
-            var orgId = ResolveOrganizationId(req.organizationid);
-
-            var refsTask = referenceValueService.Select(new ReferenceValueSelectReq
-            {
-                organizationid = orgId,
-            });
-            var termsTask = termService.Select(new TermSelectReq { organizationid = orgId });
-            await Task.WhenAll(refsTask, termsTask);
-
-            var refs = MapReferenceValues(await refsTask);
-            var terms = await termsTask;
-
-            var rows = terms.Select(t => new AdminTermRowItem
-            {
-                id = t.id ?? "",
-                name = t.name ?? "",
-                startdate = t.startdate == DateTime.MinValue
-                    ? ""
-                    : t.startdate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                enddate = t.enddate == DateTime.MinValue
-                    ? ""
-                    : t.enddate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                status = t.status ?? "",
-                academicyear = t.academicyear ?? "",
-                academicyearname = ResolveRefName(refs, "academic_year", t.academicyear),
-                description = t.description ?? "",
-            }).ToList();
-
-            return new AdminTermsPageRes
-            {
-                terms = rows,
-                referencevalues = refs,
-            };
-        }
-
         public async Task<AdminExamsPageRes> GetAdminExamsPage(PageReq req)
         {
             var orgId = ResolveOrganizationId(req.organizationid);
