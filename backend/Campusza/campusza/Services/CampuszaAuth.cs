@@ -207,11 +207,13 @@ namespace Campusza.Services.Campusza
     {
         private readonly RequestDelegate next;
         private readonly IDbProvider dbprovider;
+        private readonly CampuszaCache? cache;
 
-        public CampuszaAuthMiddleware(RequestDelegate next, IDbProvider dbprovider)
+        public CampuszaAuthMiddleware(RequestDelegate next, IDbProvider dbprovider, CampuszaCache? cache = null)
         {
             this.next = next;
             this.dbprovider = dbprovider;
+            this.cache = cache;
         }
 
         public async Task Invoke(HttpContext context)
@@ -277,6 +279,9 @@ namespace Campusza.Services.Campusza
 
         private async Task<CampuszaCaller?> LoadCallerAsync(string userId)
         {
+            if (cache != null && cache.TryGetAuthUser(userId, out var cached) && cached != null)
+                return cached;
+
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             var cmd = db.GetCommand(@"
@@ -288,7 +293,7 @@ namespace Campusza.Services.Campusza
             using var reader = await db.Execute(cmd);
             if (!await reader.ReadAsync())
                 return null;
-            return new CampuszaCaller
+            var caller = new CampuszaCaller
             {
                 userId = reader["id"]?.ToString()?.Trim() ?? "",
                 email = reader["email"]?.ToString()?.Trim() ?? "",
@@ -297,6 +302,8 @@ namespace Campusza.Services.Campusza
                 profileId = reader["profile_id"]?.ToString()?.Trim() ?? "",
                 isFactory = reader["isfactory"] != DBNull.Value && Convert.ToBoolean(reader["isfactory"]),
             };
+            cache?.SetAuthUser(caller);
+            return caller;
         }
 
         private static async Task<string> ReadClientOrganizationAsync(HttpContext context)

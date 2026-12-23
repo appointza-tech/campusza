@@ -6,6 +6,7 @@ import { parentService } from "@/services/parent.service";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { describeApiError } from "@/utils/api-error";
+import { PORTAL_STALE_MS, portalQueryKeys, queryClient } from "@/lib/query-client";
 
 type ResultSubject = {
   subjectname: string;
@@ -45,8 +46,12 @@ export default function ParentResults() {
     setResult(null);
     setError("");
     setSeriesLoading(true);
-    parentService
-      .getResultsList(studentId)
+    queryClient
+      .fetchQuery({
+        queryKey: portalQueryKeys.results("parent", studentId),
+        queryFn: () => parentService.getResultsList(studentId),
+        staleTime: PORTAL_STALE_MS.results,
+      })
       .then((data) => {
         if (cancelled) return;
         const raw = data as Record<string, unknown>;
@@ -81,8 +86,12 @@ export default function ParentResults() {
     let cancelled = false;
     setResultLoading(true);
     setError("");
-    parentService
-      .getStudentResults(studentId, selectedSeries)
+    queryClient
+      .fetchQuery({
+        queryKey: portalQueryKeys.results("parent", studentId, selectedSeries),
+        queryFn: () => parentService.getStudentResults(studentId, selectedSeries),
+        staleTime: PORTAL_STALE_MS.results,
+      })
       .then((data) => {
         if (cancelled) return;
         const raw = data as Record<string, unknown>;

@@ -10,6 +10,7 @@ import type {
   SchoolCalendarDayOverride,
   SchoolCalendarWeeklyRule,
 } from "@/models/school-calendar.model";
+import { invalidatePortalReads } from "@/lib/query-client";
 import type { Term } from "@/models/term.model";
 
 type StoredUser = {
@@ -160,6 +161,7 @@ class SchoolNoticeService {
         publishto: payload.publishTo ?? "",
       },
     });
+    await invalidatePortalReads("notices");
     return this.mapNotice((response.data.item ?? {}) as Record<string, unknown>);
   }
 
@@ -167,6 +169,7 @@ class SchoolNoticeService {
     await apiClient.post(`${this.endpoint}/Delete`, {
       item: { id, organizationid: this.getOrganizationId() },
     });
+    await invalidatePortalReads("notices");
   }
 }
 

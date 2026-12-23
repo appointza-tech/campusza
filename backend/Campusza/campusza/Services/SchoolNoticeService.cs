@@ -18,19 +18,22 @@ namespace Campusza.Services.Campusza
         private readonly RequestState requeststate;
         private readonly TermService termService;
         private readonly SchoolCalendarService schoolCalendarService;
+        private readonly CampuszaCache? cache;
 
         public SchoolNoticeService(
             IDbProvider dbprovider,
             IQueryBuilderProvider querybuilderprovider,
             RequestState requeststate,
             TermService termService,
-            SchoolCalendarService schoolCalendarService)
+            SchoolCalendarService schoolCalendarService,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
             this.requeststate = requeststate;
             this.termService = termService;
             this.schoolCalendarService = schoolCalendarService;
+            this.cache = cache;
         }
 
         private static async Task EnsureClassColumnsAsync(IDb db)
@@ -153,6 +156,28 @@ namespace Campusza.Services.Campusza
 
         public async Task<List<SchoolNotice>> Select(SchoolNoticeSelectReq req)
         {
+            var orgId = req.organizationid?.Trim() ?? "";
+            if (cache != null && !string.IsNullOrWhiteSpace(orgId) && string.IsNullOrWhiteSpace(req.id))
+            {
+                var staffClasses = req.staffclassids == null
+                    ? ""
+                    : string.Join(",", req.staffclassids.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+                var suffix = string.Join("|",
+                    req.audience ?? "",
+                    req.studentid ?? "",
+                    req.email ?? "",
+                    req.actoremail ?? "",
+                    req.academicyear ?? "",
+                    req.includemanagement ? "1" : "0",
+                    staffClasses);
+                return await cache.GetOrCreateAsync(orgId, CampuszaCache.Notices, suffix, CampuszaCache.NoticesTtl, async () =>
+                {
+                    using IDb db = await dbprovider.GetDb();
+                    await db.Connect();
+                    return await SelectTransaction(db, req);
+                });
+            }
+
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
@@ -341,6 +366,7 @@ namespace Campusza.Services.Campusza
                 await db.ExecuteNonQuery(cmd);
             }
 
+            cache?.Invalidate(orgId, CampuszaCache.Notices);
             var saved = await Select(new SchoolNoticeSelectReq { id = id, organizationid = orgId, audience = "admin", includemanagement = true });
             return saved.FirstOrDefault() ?? new SchoolNotice { id = id, organizationid = orgId };
         }
@@ -390,6 +416,8 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(cmd, "updated_by", DbTypes.Types.String).Value = actor;
                 await db.ExecuteNonQuery(cmd);
             }
+
+            cache?.Invalidate(orgId, CampuszaCache.Notices);
         }
 
         private static SchoolNotice MapRow(DbDataReader reader)

@@ -8,12 +8,14 @@ namespace Campusza.Services.Campusza
         private readonly IDbProvider dbprovider;
         private readonly CustomCryptography cryptography;
         private readonly ISchoolMessageProvider messages;
+        private readonly CampuszaCache? cache;
 
-        public UserLoginService(IDbProvider dbprovider, CustomCryptography cryptography, ISchoolMessageProvider messages)
+        public UserLoginService(IDbProvider dbprovider, CustomCryptography cryptography, ISchoolMessageProvider messages, CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.cryptography = cryptography;
             this.messages = messages;
+            this.cache = cache;
         }
 
         public async Task<UserLoginRes> Login(UserLoginReq req)
@@ -44,6 +46,7 @@ namespace Campusza.Services.Campusza
                 string staffId = await ResolveStaffIdForLoginAsync(db, user);
 
                 var effectiveRole = await ResolveEffectiveLoginRoleAsync(db, user, staffId);
+                cache?.InvalidateAuthUser(user.id);
 
                 var loginRes = new UserLoginRes
                 {
@@ -171,6 +174,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(cmd, "id", DbTypes.Types.String).Value = req.userId.Trim();
             if (await db.ExecuteNonQuery(cmd) == 0)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "That login was not found.");
+            cache?.InvalidateAuthUser(req.userId);
         }
 
         private static readonly HashSet<string> TrivialPins = new()
@@ -223,6 +227,7 @@ namespace Campusza.Services.Campusza
             db.AddParameter(cmd, "id", DbTypes.Types.String).Value = user.id;
             if (await db.ExecuteNonQuery(cmd) == 0)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Could not save your new PIN. Try again.");
+            cache?.InvalidateAuthUser(user.id);
         }
 
         public async Task SendFamilyCode(FamilySecretReq req)
@@ -412,6 +417,7 @@ namespace Campusza.Services.Campusza
                 var org = await GetOrganization(db, user.organizationId);
                 string staffId = await ResolveStaffIdForLoginAsync(db, user);
                 var effectiveRole = await ResolveEffectiveLoginRoleAsync(db, user, staffId);
+                cache?.InvalidateAuthUser(user.id);
 
                 var profileResult = new UserLoginRes
                 {
@@ -428,6 +434,7 @@ namespace Campusza.Services.Campusza
                 };
                 await AttachStudentCard(db, profileResult);
                 await AttachStaffCard(db, profileResult);
+                cache?.InvalidateAuthUser(user.id);
                 return profileResult;
             }
         }

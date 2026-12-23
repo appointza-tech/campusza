@@ -5,6 +5,7 @@ import type {
   SchoolCalendarWeeklyRule,
 } from "@/models/school-calendar.model";
 import type { Term } from "@/models/term.model";
+import { invalidatePortalReads } from "@/lib/query-client";
 
 type StoredUser = {
   organizationId?: string;
@@ -107,6 +108,7 @@ class SchoolCalendarService {
         },
       }
     );
+    await invalidatePortalReads("notices");
     return this.mapPage((response.data.item ?? {}) as Record<string, unknown>);
   }
 
@@ -117,6 +119,7 @@ class SchoolCalendarService {
         item: { id, termid: termId, organizationid: this.getOrganizationId() },
       }
     );
+    await invalidatePortalReads("notices");
     return this.mapPage((response.data.item ?? {}) as Record<string, unknown>);
   }
 
@@ -140,6 +143,7 @@ class SchoolCalendarService {
         },
       }
     );
+    await invalidatePortalReads("notices");
     return this.mapPage((response.data.item ?? {}) as Record<string, unknown>);
   }
 
@@ -150,6 +154,7 @@ class SchoolCalendarService {
         item: { id, termid: termId, organizationid: this.getOrganizationId() },
       }
     );
+    await invalidatePortalReads("notices");
     return this.mapPage((response.data.item ?? {}) as Record<string, unknown>);
   }
 }

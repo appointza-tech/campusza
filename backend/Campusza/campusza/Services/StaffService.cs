@@ -12,6 +12,7 @@ namespace Campusza.Services.Campusza
         RequestState requeststate;
         CustomCryptography cryptography;
         AuthenticationService authenticationService;
+        CampuszaCache? cache;
         private static bool _staffRoleConstraintChecked = false;
         private static readonly SemaphoreSlim _constraintLock = new(1, 1);
 
@@ -57,13 +58,15 @@ namespace Campusza.Services.Campusza
             IQueryBuilderProvider querybuilderprovider,
             RequestState requeststate,
             CustomCryptography cryptography,
-            AuthenticationService authenticationService)
+            AuthenticationService authenticationService,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
             this.requeststate = requeststate;
             this.cryptography = cryptography;
             this.authenticationService = authenticationService;
+            this.cache = cache;
         }
 
         public async Task<List<Staff>> Select(StaffSelectReq req)
@@ -494,6 +497,7 @@ namespace Campusza.Services.Campusza
             if (await db.ExecuteNonQuery(command) > 0)
             {
                 result = true;
+                await InvalidateAuthUsersForProfileAsync(db, req.id ?? "");
             }
             return result;
         }
@@ -645,6 +649,18 @@ namespace Campusza.Services.Campusza
             db.AddParameter(cmd, "profile_id", DbTypes.Types.String).Value = staff.staffid ?? "";
 
             await db.ExecuteNonQuery(cmd);
+            await InvalidateAuthUsersForProfileAsync(db, staff.staffid ?? "");
+        }
+
+        private async Task InvalidateAuthUsersForProfileAsync(IDb db, string profileId)
+        {
+            if (cache == null || string.IsNullOrWhiteSpace(profileId))
+                return;
+            var cmd = db.GetCommand("SELECT id FROM users WHERE profile_id = @profile_id");
+            db.AddParameter(cmd, "profile_id", DbTypes.Types.String).Value = profileId.Trim();
+            using var reader = await db.Execute(cmd);
+            while (await reader.ReadAsync())
+                cache.InvalidateAuthUser(reader["id"]?.ToString() ?? "");
         }
 
         private static async Task<string?> GetUserRoleByProfileIdAsync(IDb db, string profileId)

@@ -10,21 +10,43 @@ namespace Campusza.Services.Campusza
         IDbProvider dbprovider;
         IQueryBuilderProvider querybuilderprovider;
         RequestState requeststate;
+        CampuszaCache? cache;
 
-        public StaffScheduleService(IDbProvider dbprovider, IQueryBuilderProvider querybuilderprovider, RequestState requeststate)
+        public StaffScheduleService(IDbProvider dbprovider, IQueryBuilderProvider querybuilderprovider, RequestState requeststate, CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
             this.requeststate = requeststate;
+            this.cache = cache;
         }
 
         public async Task<List<StaffSchedule>> Select(StaffScheduleSelectReq req)
         {
+            var orgId = req.organizationid?.Trim() ?? "";
+            if (cache != null && !string.IsNullOrWhiteSpace(orgId) && string.IsNullOrWhiteSpace(req.id))
+            {
+                var suffix = string.Join("|", req.staffid ?? "", req.classid ?? "", req.day ?? "", req.academicyear ?? "");
+                return await cache.GetOrCreateAsync(orgId, CampuszaCache.Timetable, "sched:" + suffix, CampuszaCache.TimetableTtl, async () =>
+                {
+                    using IDb db = await dbprovider.GetDb();
+                    await db.Connect();
+                    return await SelectTransaction(db, req);
+                });
+            }
+
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
                 return await SelectTransaction(db, req);
             }
+        }
+
+        private void InvalidateTimetable(string? organizationId)
+        {
+            var orgId = (organizationId ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(orgId) && requeststate.usercontext?.organisationid > 0)
+                orgId = requeststate.usercontext.organisationid.ToString();
+            cache?.Invalidate(orgId, CampuszaCache.Timetable);
         }
 
         public async Task<List<StaffSchedule>> SelectTransaction(IDb db, StaffScheduleSelectReq req)
@@ -93,6 +115,7 @@ namespace Campusza.Services.Campusza
                 await db.Connect();
                 await InsertTransaction(db, schedule);
             }
+            InvalidateTimetable(schedule.organizationid);
             return schedule;
         }
 
@@ -165,6 +188,7 @@ namespace Campusza.Services.Campusza
                 await db.Connect();
                 await UpdateTransaction(db, schedule);
             }
+            InvalidateTimetable(schedule.organizationid);
             return schedule;
         }
 
@@ -261,7 +285,10 @@ namespace Campusza.Services.Campusza
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
-                return await DeleteTransaction(db, req);
+                var deleted = await DeleteTransaction(db, req);
+                if (deleted)
+                    InvalidateTimetable(null);
+                return deleted;
             }
         }
 

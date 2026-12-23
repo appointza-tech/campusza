@@ -17,6 +17,7 @@ namespace Campusza.Services.Campusza
         private readonly ExamValidationService examValidationService;
         private readonly ExamAuditService examAuditService;
         private readonly RequestState requeststate;
+        private readonly CampuszaCache? cache;
 
         public ExamSessionService(
             IDbProvider dbprovider,
@@ -26,7 +27,8 @@ namespace Campusza.Services.Campusza
             ExamSubjectEligibilityService subjectEligibilityService,
             ExamValidationService examValidationService,
             ExamAuditService examAuditService,
-            RequestState requeststate)
+            RequestState requeststate,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
@@ -36,6 +38,7 @@ namespace Campusza.Services.Campusza
             this.examValidationService = examValidationService;
             this.examAuditService = examAuditService;
             this.requeststate = requeststate;
+            this.cache = cache;
         }
 
         public async Task<List<ExamSession>> Select(ExamSessionSelectReq req)
@@ -132,6 +135,7 @@ namespace Campusza.Services.Campusza
                 await examAuditService.AppendAsync(db, orgId, "exam_session", saved.id, "Save",
                     after: new { saved.examseriesid, saved.subjectid, classCount = saved.classids.Count });
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return saved;
             }
             catch
@@ -224,6 +228,17 @@ namespace Campusza.Services.Campusza
         }
 
         public async Task<List<ExamSession>> SelectPublishedForClassTransaction(IDb db, string orgId, string classId)
+        {
+            if (cache != null && !string.IsNullOrWhiteSpace(orgId) && !string.IsNullOrWhiteSpace(classId))
+            {
+                return await cache.GetOrCreateAsync(orgId, CampuszaCache.Exams, "published:" + classId.Trim(), CampuszaCache.ExamsTtl,
+                    () => LoadPublishedForClassTransaction(db, orgId, classId));
+            }
+
+            return await LoadPublishedForClassTransaction(db, orgId, classId);
+        }
+
+        private async Task<List<ExamSession>> LoadPublishedForClassTransaction(IDb db, string orgId, string classId)
         {
             var result = new List<ExamSession>();
             const string query = @"

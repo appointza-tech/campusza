@@ -1,24 +1,26 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { parentService } from "@/services/parent.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PORTAL_STALE_MS, portalQueryKeys } from "@/lib/query-client";
 
 export default function ParentNotifications() {
-  const [notices, setNotices] = useState<{ title: string; body: string }[]>([]);
-
-  useEffect(() => {
-    parentService.getNotificationsPage().then((data) => {
+  const noticesQuery = useQuery({
+    queryKey: portalQueryKeys.notices("parent"),
+    queryFn: async () => {
+      const data = await parentService.getNotificationsPage();
       const raw = data as Record<string, unknown>;
-      setNotices(
-        Array.isArray(raw.notices)
-          ? raw.notices.map((n) => {
-              const row = n as Record<string, unknown>;
-              return { title: String(row.title ?? ""), body: String(row.body ?? "") };
-            })
-          : [],
-      );
-    });
-  }, []);
+      return Array.isArray(raw.notices)
+        ? raw.notices.map((n) => {
+            const row = n as Record<string, unknown>;
+            return { title: String(row.title ?? ""), body: String(row.body ?? "") };
+          })
+        : [];
+    },
+    staleTime: PORTAL_STALE_MS.notices,
+    refetchOnWindowFocus: false,
+  });
+  const notices = noticesQuery.data ?? [];
 
   return (
     <DashboardLayout role="parent" userName="Parent">

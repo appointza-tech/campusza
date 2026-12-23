@@ -12,17 +12,20 @@ namespace Campusza.Services.Campusza
         private readonly IQueryBuilderProvider querybuilderprovider;
         private readonly RequestState requeststate;
         private readonly OrganizationIdResolver organizationIdResolver;
+        private readonly CampuszaCache? cache;
 
         public GradePeriodService(
             IDbProvider dbprovider,
             IQueryBuilderProvider querybuilderprovider,
             RequestState requeststate,
-            OrganizationIdResolver organizationIdResolver)
+            OrganizationIdResolver organizationIdResolver,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
             this.requeststate = requeststate;
             this.organizationIdResolver = organizationIdResolver;
+            this.cache = cache;
         }
 
         public async Task<List<GradePeriod>> Select(GradePeriodSelectReq req)
@@ -32,9 +35,28 @@ namespace Campusza.Services.Campusza
                 orgId = requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
             req.organizationid = orgId ?? "";
 
+            if (cache != null && !string.IsNullOrWhiteSpace(req.organizationid) && string.IsNullOrWhiteSpace(req.id))
+            {
+                var suffix = string.Join("|", req.gradeid ?? "", req.academicyearid ?? "", req.termid ?? "");
+                return await cache.GetOrCreateAsync(req.organizationid, CampuszaCache.Timetable, "period:" + suffix, CampuszaCache.TimetableTtl, async () =>
+                {
+                    using IDb cachedDb = await dbprovider.GetDb();
+                    await cachedDb.Connect();
+                    return await SelectTransaction(cachedDb, req);
+                });
+            }
+
             using IDb db = await dbprovider.GetDb();
             await db.Connect();
             return await SelectTransaction(db, req);
+        }
+
+        private void InvalidateTimetable(string? organizationId)
+        {
+            var orgId = (organizationId ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(orgId) && requeststate.usercontext?.organisationid > 0)
+                orgId = requeststate.usercontext.organisationid.ToString();
+            cache?.Invalidate(orgId, CampuszaCache.Timetable);
         }
 
         public async Task<List<GradePeriod>> SelectTransaction(IDb db, GradePeriodSelectReq req)
@@ -188,9 +210,13 @@ namespace Campusza.Services.Campusza
 
         public async Task<GradePeriod> Save(GradePeriod item)
         {
+            GradePeriod saved;
             if (!string.IsNullOrWhiteSpace(item.id))
-                return await Update(item);
-            return await Insert(item);
+                saved = await Update(item);
+            else
+                saved = await Insert(item);
+            InvalidateTimetable(saved.organizationid);
+            return saved;
         }
 
         public async Task<bool> Delete(GradePeriodDeleteReq req)
@@ -219,7 +245,10 @@ namespace Campusza.Services.Campusza
             if (!string.IsNullOrWhiteSpace(orgId))
                 db.AddParameter(command, "organization_id", DbTypes.Types.String).Value = orgId;
 
-            return await db.ExecuteNonQuery(command) > 0;
+            var deleted = await db.ExecuteNonQuery(command) > 0;
+            if (deleted)
+                InvalidateTimetable(orgId);
+            return deleted;
         }
 
         public async Task<List<GradePeriod>> ReplaceSchedule(GradePeriodReplaceReq req)
@@ -278,6 +307,7 @@ namespace Campusza.Services.Campusza
                 await InsertTransaction(db, row);
                 created.Add(row);
             }
+            InvalidateTimetable(orgId);
             return created;
         }
 
@@ -326,6 +356,7 @@ namespace Campusza.Services.Campusza
                 await InsertTransaction(db, row);
                 created.Add(row);
             }
+            InvalidateTimetable(orgId);
             return created;
         }
 

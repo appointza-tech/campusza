@@ -8,6 +8,7 @@ import { formatDisplayDate, localDateYmd } from "@/utils/date";
 import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 import { CalendarClock } from "lucide-react";
 import { useOrgType } from "@/hooks/use-org-type";
+import { PORTAL_STALE_MS, portalQueryKeys, queryClient } from "@/lib/query-client";
 
 type ExamRow = {
   sessionId: string;
@@ -50,7 +51,11 @@ const StudentExams = () => {
     const load = async () => {
       setLoading(true);
       try {
-        const page = await pageService.getStudentExamTimetablePage();
+        const page = await queryClient.fetchQuery({
+          queryKey: portalQueryKeys.exams("student", ""),
+          queryFn: () => pageService.getStudentExamTimetablePage(),
+          staleTime: PORTAL_STALE_MS.exams,
+        });
         const saved = sessionClassExtras();
         setClassLabel(
           studentClassLine({

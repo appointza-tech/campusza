@@ -15,6 +15,7 @@ namespace Campusza.Services.Campusza
         private readonly ExamAuditService examAuditService;
         private readonly ExamValidationService examValidationService;
         private readonly RequestState requeststate;
+        private readonly CampuszaCache? cache;
 
         public ExamSeriesService(
             IDbProvider dbprovider,
@@ -23,7 +24,8 @@ namespace Campusza.Services.Campusza
             TermService termService,
             ExamAuditService examAuditService,
             ExamValidationService examValidationService,
-            RequestState requeststate)
+            RequestState requeststate,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
@@ -32,6 +34,7 @@ namespace Campusza.Services.Campusza
             this.examAuditService = examAuditService;
             this.examValidationService = examValidationService;
             this.requeststate = requeststate;
+            this.cache = cache;
         }
 
         public async Task<List<ExamSeries>> Select(ExamSeriesSelectReq req)
@@ -95,6 +98,7 @@ namespace Campusza.Services.Campusza
                 var saved = await SaveTransaction(db, orgId, series);
                 await examAuditService.AppendAsync(db, orgId, "exam_series", saved.id, "Save", after: new { saved.status, saved.name });
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return saved;
             }
             catch
@@ -240,6 +244,7 @@ namespace Campusza.Services.Campusza
 
                 await examAuditService.AppendAsync(db, orgId, "exam_series", existing.id, action, reason, before, new { existing.status });
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return existing;
             }
             catch

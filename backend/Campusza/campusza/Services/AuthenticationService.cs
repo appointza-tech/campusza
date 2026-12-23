@@ -16,6 +16,7 @@ namespace Campusza.Services.Campusza
         private readonly EmailService emailService;
         private readonly IHttpContextAccessor httpContextAccessor;
         private readonly ILogger<AuthenticationService> logger;
+        private readonly CampuszaCache? cache;
 
         public AuthenticationService(
             IDbProvider dbprovider,
@@ -23,7 +24,8 @@ namespace Campusza.Services.Campusza
             IEmailSender emailSender,
             EmailService emailService,
             IHttpContextAccessor httpContextAccessor,
-            ILogger<AuthenticationService> logger)
+            ILogger<AuthenticationService> logger,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.cryptography = cryptography;
@@ -31,6 +33,7 @@ namespace Campusza.Services.Campusza
             this.emailService = emailService;
             this.httpContextAccessor = httpContextAccessor;
             this.logger = logger;
+            this.cache = cache;
         }
 
         public bool CanSendEmail() => emailSender.IsConfigured();
@@ -634,6 +637,7 @@ namespace Campusza.Services.Campusza
             foreach (string purpose in invalidatePurposes)
                 await InvalidateActiveChallengesAsync(db, userId, purpose);
 
+            cache?.InvalidateAuthUser(userId);
             return true;
         }
 

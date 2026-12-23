@@ -12,11 +12,13 @@ namespace Campusza.Services.Campusza
     {
         private readonly IDbProvider dbprovider;
         private readonly CustomCryptography cryptography;
+        private readonly CampuszaCache? cache;
 
-        public StudentUserService(IDbProvider dbprovider, CustomCryptography cryptography)
+        public StudentUserService(IDbProvider dbprovider, CustomCryptography cryptography, CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.cryptography = cryptography;
+            this.cache = cache;
         }
 
         /// <summary>
@@ -141,6 +143,7 @@ namespace Campusza.Services.Campusza
                 db.AddParameter(updateCmd, "profile_id", DbTypes.Types.String).Value = student.id;
                 db.AddParameter(updateCmd, "updated_at", DbTypes.Types.DateTime).Value = now;
                 await db.ExecuteNonQuery(updateCmd);
+                cache?.InvalidateAuthUser(existingUserId);
                 student.loginmobile = mobile;
                 return;
             }

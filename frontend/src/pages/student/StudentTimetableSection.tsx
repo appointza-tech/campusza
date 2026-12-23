@@ -9,6 +9,7 @@ import { pageService } from "@/services/page.service";
 import { formatDisplayDate, localDateYmd, localWeekdayName, resolveWeekdayKey, shiftYmd } from "@/utils/date";
 import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 import { useOrgType } from "@/hooks/use-org-type";
+import { PORTAL_STALE_MS, portalQueryKeys, queryClient } from "@/lib/query-client";
 
 const defaultWeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DEFAULT_TIME_SLOTS = ["8:00 AM", "9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM"];
@@ -73,7 +74,11 @@ export function StudentTimetableSection() {
     async (date: string) => {
       setLoading(true);
       try {
-        const page = await pageService.getStudentTimetablePage(date);
+        const page = await queryClient.fetchQuery({
+          queryKey: portalQueryKeys.timetable("student", "", date),
+          queryFn: () => pageService.getStudentTimetablePage(date),
+          staleTime: PORTAL_STALE_MS.timetable,
+        });
         const days = Array.isArray(page.weekdays) ? page.weekdays.map((d) => String(d)) : defaultWeekDays;
         const slots = Array.isArray(page.timeslots) ? page.timeslots.map((t) => String(t)) : DEFAULT_TIME_SLOTS;
         const cells = Array.isArray(page.cells) ? page.cells : [];

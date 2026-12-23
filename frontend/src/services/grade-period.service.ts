@@ -2,6 +2,7 @@ import apiClient, { ActionRes } from "./api.service";
 import type { GradePeriod, GradePeriodScope } from "@/models/grade-period.model";
 import { toApiTime } from "@/models/grade-period.model";
 import { staffService } from "./staff.service";
+import { invalidatePortalReads } from "@/lib/query-client";
 
 class GradePeriodService {
   private static instance: GradePeriodService;
@@ -114,6 +115,7 @@ class GradePeriodService {
     const response = await apiClient.post<ActionRes<GradePeriod>>(`${this.endpoint}/Save`, {
       item: this.mapToServer(data),
     });
+    await invalidatePortalReads("timetable");
     return this.mapFromServer(response.data.item);
   }
 
@@ -121,6 +123,7 @@ class GradePeriodService {
     const response = await apiClient.post<ActionRes<boolean>>(`${this.endpoint}/Delete`, {
       item: { id, organizationid: this.getOrganizationId() },
     });
+    await invalidatePortalReads("timetable");
     return response.data.item;
   }
 
@@ -153,6 +156,7 @@ class GradePeriodService {
       },
     });
     const raw = response.data.item;
+    await invalidatePortalReads("timetable");
     if (!Array.isArray(raw)) return [];
     return raw.map((r) => this.mapFromServer(r)).sort((a, b) => a.displayOrder - b.displayOrder);
   }
@@ -174,6 +178,7 @@ class GradePeriodService {
       },
     });
     const raw = response.data.item;
+    await invalidatePortalReads("timetable");
     if (!Array.isArray(raw)) return [];
     return raw.map((r) => this.mapFromServer(r));
   }

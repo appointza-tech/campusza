@@ -39,6 +39,7 @@ import { useOrgType } from "@/hooks/use-org-type";
 import { resolveSchoolCalendarDay } from "@/utils/school-calendar-resolve";
 import { formatDisplayDate, localDateYmd, shiftYmd } from "@/utils/date";
 import { formatDateIndian } from "@/utils/format-date-india";
+import { PORTAL_STALE_MS, invalidatePortalReads, portalQueryKeys, queryClient } from "@/lib/query-client";
 
 const emptyPage = (): SchoolNotificationsPage => ({
   term: null,
@@ -93,7 +94,11 @@ export function SchoolNotificationsView({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await schoolNoticeService.getNotificationsPage(audience);
+      const data = await queryClient.fetchQuery({
+        queryKey: portalQueryKeys.notices(audience),
+        queryFn: () => schoolNoticeService.getNotificationsPage(audience),
+        staleTime: audience === "student" ? PORTAL_STALE_MS.notices : 0,
+      });
       setPage(data);
     } catch (error) {
       console.error("Failed to load notifications:", error);
@@ -205,6 +210,7 @@ export function SchoolNotificationsView({
       });
       setDialogOpen(false);
       resetForm();
+      await invalidatePortalReads("notices");
       await load();
     } catch (error) {
       console.error("Save notice failed:", error);
@@ -222,6 +228,7 @@ export function SchoolNotificationsView({
     try {
       await schoolNoticeService.deleteNotice(id);
       toast({ title: "Removed", description: "Notice deleted." });
+      await invalidatePortalReads("notices");
       await load();
     } catch (error) {
       console.error("Delete notice failed:", error);

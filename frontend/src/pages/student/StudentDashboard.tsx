@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { studentClassLine } from "@/utils/class-label";
 import { collegeService, isCollegeInstitution } from "@/services/college.service";
 import { orgTerms } from "@/utils/org-terminology";
+import { PORTAL_STALE_MS, portalQueryKeys } from "@/lib/query-client";
 
 const emptyPage = (): StudentDashboardPage => ({
   studentid: "",
@@ -117,7 +119,6 @@ function sessionCard(): Partial<StudentDashboardPage> {
 }
 
 export default function StudentDashboard() {
-  const [page, setPage] = useState<StudentDashboardPage>(() => ({ ...emptyPage(), ...sessionCard() }));
   const [rollNumber] = useState(() => {
     try {
       const raw = JSON.parse(localStorage.getItem("campusza_user") || "{}") as Record<string, unknown>;
@@ -126,22 +127,27 @@ export default function StudentDashboard() {
       return "";
     }
   });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [studentId] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("campusza_user") || "{}") as Record<string, unknown>;
+      return String(raw.studentId || raw.studentid || "");
+    } catch {
+      return "";
+    }
+  });
   const [isCollege, setIsCollege] = useState(false);
   const termsMap = orgTerms(isCollege);
+  const dashboardQuery = useQuery({
+    queryKey: portalQueryKeys.dashboard("student", studentId),
+    queryFn: () => studentPortalService.getDashboard(),
+    staleTime: PORTAL_STALE_MS.attendance,
+    refetchOnWindowFocus: false,
+  });
+  const page = dashboardQuery.data ?? { ...emptyPage(), ...sessionCard() };
+  const loading = dashboardQuery.isLoading;
+  const error = dashboardQuery.isError;
 
   useEffect(() => {
-    setLoading(true);
-    setError(false);
-    studentPortalService
-      .getDashboard()
-      .then(setPage)
-      .catch(() => {
-        setError(true);
-        setPage(emptyPage());
-      })
-      .finally(() => setLoading(false));
     let cancelled = false;
     collegeService
       .institution()

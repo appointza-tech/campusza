@@ -8,6 +8,7 @@ import type {
   ExamStudentResults,
   ExamStudentHistoryRow,
 } from '@/models/exam.model';
+import { invalidatePortalReads } from '@/lib/query-client';
 
 function orgId() {
   return staffService.getOrganizationId();
@@ -114,6 +115,8 @@ class ExamService {
         },
       }
     );
+    await invalidatePortalReads('exams');
+    await invalidatePortalReads('results');
     return mapSeriesFromServer(response.data.item as Record<string, unknown>);
   }
 
@@ -122,6 +125,7 @@ class ExamService {
       `${this.seriesEndpoint}/Schedule`,
       { item: { id, organizationid: orgId(), email: email() } }
     );
+    await invalidatePortalReads('exams');
     return mapSeriesFromServer(response.data.item as Record<string, unknown>);
   }
 
@@ -130,6 +134,7 @@ class ExamService {
       `${this.seriesEndpoint}/Publish`,
       { item: { id, organizationid: orgId(), email: email() } }
     );
+    await invalidatePortalReads('exams');
     return mapSeriesFromServer(response.data.item as Record<string, unknown>);
   }
 
@@ -138,6 +143,8 @@ class ExamService {
       `${this.seriesEndpoint}/Cancel`,
       { item: { id, organizationid: orgId(), email: email(), reason } }
     );
+    await invalidatePortalReads('exams');
+    await invalidatePortalReads('results');
     return mapSeriesFromServer(response.data.item as Record<string, unknown>);
   }
 
@@ -170,6 +177,7 @@ class ExamService {
         },
       }
     );
+    await invalidatePortalReads('exams');
     return mapSessionFromServer(response.data.item as Record<string, unknown>);
   }
 
@@ -320,6 +328,7 @@ class ExamService {
         })),
       },
     });
+    await invalidatePortalReads('results');
     return response.data.item;
   }
 
@@ -327,6 +336,7 @@ class ExamService {
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.marksEndpoint}/SubmitRegister`, {
       item: { examseriesid: examSeriesId, classid: classId, organizationid: orgId(), email: email() },
     });
+    await invalidatePortalReads('results');
     return mapRegister(response.data.item || {});
   }
 
@@ -334,6 +344,7 @@ class ExamService {
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.marksEndpoint}/ApproveRegister`, {
       item: { examseriesid: examSeriesId, classid: classId, organizationid: orgId(), email: email() },
     });
+    await invalidatePortalReads('results');
     return mapRegister(response.data.item || {});
   }
 
@@ -341,6 +352,7 @@ class ExamService {
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.marksEndpoint}/ReopenRegister`, {
       item: { examseriesid: examSeriesId, classid: classId, organizationid: orgId(), email: email(), reason },
     });
+    await invalidatePortalReads('results');
     return mapRegister(response.data.item || {});
   }
 
@@ -348,6 +360,8 @@ class ExamService {
     const response = await apiClient.post<ActionRes<Record<string, unknown>>>(`${this.marksEndpoint}/PublishResults`, {
       item: { examseriesid: examSeriesId, organizationid: orgId(), email: email(), remarks: remarks || '' },
     });
+    await invalidatePortalReads('results');
+    await invalidatePortalReads('exams');
     return response.data.item;
   }
 

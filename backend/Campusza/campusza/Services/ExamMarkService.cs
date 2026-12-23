@@ -21,6 +21,7 @@ namespace Campusza.Services.Campusza
         private readonly UserService userService;
         private readonly ReferenceValueService referenceValueService;
         private readonly ExamSeatingService examSeatingService;
+        private readonly CampuszaCache? cache;
 
         public ExamMarkService(
             IDbProvider dbprovider,
@@ -35,7 +36,8 @@ namespace Campusza.Services.Campusza
             StaffService staffService,
             UserService userService,
             ReferenceValueService referenceValueService,
-            ExamSeatingService examSeatingService)
+            ExamSeatingService examSeatingService,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.organizationIdResolver = organizationIdResolver;
@@ -50,6 +52,7 @@ namespace Campusza.Services.Campusza
             this.userService = userService;
             this.referenceValueService = referenceValueService;
             this.examSeatingService = examSeatingService;
+            this.cache = cache;
         }
 
         public async Task<ExamMarkGetRegisterRes> GetRegister(ExamMarkGetRegisterReq req)
@@ -170,6 +173,7 @@ namespace Campusza.Services.Campusza
                     after: new { saved });
 
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
 
                 register = await LoadRegisterTransaction(db, orgId, req.examseriesid, req.classid);
                 return new ExamMarkSaveRegisterRes
@@ -220,6 +224,7 @@ namespace Campusza.Services.Campusza
                     RegisterKey(req.examseriesid, req.classid), "SubmitRegister");
 
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return await BuildRegisterResponseTransaction(db, orgId, req.examseriesid, req.classid);
             }
             catch
@@ -253,6 +258,7 @@ namespace Campusza.Services.Campusza
                     RegisterKey(req.examseriesid, req.classid), "ApproveRegister");
 
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return await BuildRegisterResponseTransaction(db, orgId, req.examseriesid, req.classid);
             }
             catch
@@ -290,6 +296,7 @@ namespace Campusza.Services.Campusza
                     RegisterKey(req.examseriesid, req.classid), "ReopenRegister", req.reason, before);
 
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return await BuildRegisterResponseTransaction(db, orgId, req.examseriesid, req.classid);
             }
             catch
@@ -347,6 +354,7 @@ namespace Campusza.Services.Campusza
                     req.remarks, after: new { status = series.status });
 
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return new ExamMarkPublishResultsRes { success = true, seriesstatus = series.status };
             }
             catch
@@ -395,6 +403,7 @@ namespace Campusza.Services.Campusza
                     req.remarks, after: new { status = series.status });
 
                 await db.CommitTransaction();
+                cache?.Invalidate(orgId, CampuszaCache.Exams);
                 return new ExamMarkPublishResultsRes { success = true, seriesstatus = series.status };
             }
             catch
@@ -454,55 +463,66 @@ namespace Campusza.Services.Campusza
             if (!published && !caller.isAdmin)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Results are not published yet.");
 
-            var refs = await referenceValueService.SelectTransaction(db, new ReferenceValueSelectReq { organizationid = orgId });
-            var sessions = await examSessionService.SelectTransaction(db, new ExamSessionSelectReq
+            async Task<ExamStudentResultsRes> BuildPublishedOrAdminResults()
             {
-                organizationid = orgId,
-                examseriesid = req.examseriesid,
-                classid = enrollment.classid,
-            });
-
-            var marks = await LoadMarksForEnrollmentsTransaction(db, orgId, sessions.Select(s => s.id).ToList(),
-                new[] { enrollment.enrollmentid });
-
-            var subjectNames = await ResolveSubjectNamesTransaction(db, orgId, refs, sessions.Select(s => s.subjectid));
-            var subjects = new List<ExamStudentResultSubjectRow>();
-            foreach (var session in sessions)
-            {
-                marks.TryGetValue(MarkKey(session.id, enrollment.enrollmentid), out var mark);
-                var row = new ExamStudentResultSubjectRow
+                var refs = await referenceValueService.SelectTransaction(db, new ReferenceValueSelectReq { organizationid = orgId });
+                var sessions = await examSessionService.SelectTransaction(db, new ExamSessionSelectReq
                 {
-                    sessionid = session.id,
-                    subjectid = session.subjectid,
-                    subjectname = subjectNames.TryGetValue(session.subjectid ?? "", out var sn) ? sn : (session.subjectid ?? ""),
-                    maxmarks = session.maxmarks,
-                    passingmarks = session.passingmarks,
-                    marksobtained = mark?.marksobtained,
-                    attendancestatus = mark?.attendancestatus ?? ExamMarkAttendanceStatuses.Pending,
-                };
-                if (published && row.marksobtained.HasValue
-                    && string.Equals(row.attendancestatus, ExamMarkAttendanceStatuses.Present, StringComparison.OrdinalIgnoreCase))
+                    organizationid = orgId,
+                    examseriesid = req.examseriesid,
+                    classid = enrollment.classid,
+                });
+
+                var marks = await LoadMarksForEnrollmentsTransaction(db, orgId, sessions.Select(s => s.id).ToList(),
+                    new[] { enrollment.enrollmentid });
+
+                var subjectNames = await ResolveSubjectNamesTransaction(db, orgId, refs, sessions.Select(s => s.subjectid));
+                var subjects = new List<ExamStudentResultSubjectRow>();
+                foreach (var session in sessions)
                 {
-                    row.passed = row.marksobtained.Value >= session.passingmarks;
+                    marks.TryGetValue(MarkKey(session.id, enrollment.enrollmentid), out var mark);
+                    var row = new ExamStudentResultSubjectRow
+                    {
+                        sessionid = session.id,
+                        subjectid = session.subjectid,
+                        subjectname = subjectNames.TryGetValue(session.subjectid ?? "", out var sn) ? sn : (session.subjectid ?? ""),
+                        maxmarks = session.maxmarks,
+                        passingmarks = session.passingmarks,
+                        marksobtained = mark?.marksobtained,
+                        attendancestatus = mark?.attendancestatus ?? ExamMarkAttendanceStatuses.Pending,
+                    };
+                    if (published && row.marksobtained.HasValue
+                        && string.Equals(row.attendancestatus, ExamMarkAttendanceStatuses.Present, StringComparison.OrdinalIgnoreCase))
+                    {
+                        row.passed = row.marksobtained.Value >= session.passingmarks;
+                    }
+                    subjects.Add(row);
                 }
-                subjects.Add(row);
+
+                var (totalObtained, totalMax, pct) = ExamResultsCalculator.Summarize(subjects);
+                return new ExamStudentResultsRes
+                {
+                    examseriesid = series.id,
+                    examseriesname = series.name,
+                    studentid = req.studentid,
+                    studentname = ResolveDisplayName(enrollment.firstname, enrollment.lastname, enrollment.fullname, enrollment.email),
+                    classid = enrollment.classid ?? "",
+                    classname = enrollment.classname ?? "",
+                    published = published,
+                    subjects = subjects,
+                    totalobtained = totalObtained,
+                    totalmax = totalMax,
+                    percentage = pct,
+                };
             }
 
-            var (totalObtained, totalMax, pct) = ExamResultsCalculator.Summarize(subjects);
-            return new ExamStudentResultsRes
+            if (published && cache != null)
             {
-                examseriesid = series.id,
-                examseriesname = series.name,
-                studentid = req.studentid,
-                studentname = ResolveDisplayName(enrollment.firstname, enrollment.lastname, enrollment.fullname, enrollment.email),
-                classid = enrollment.classid ?? "",
-                classname = enrollment.classname ?? "",
-                published = published,
-                subjects = subjects,
-                totalobtained = totalObtained,
-                totalmax = totalMax,
-                percentage = pct,
-            };
+                var suffix = "result:" + req.studentid.Trim() + ":" + req.examseriesid.Trim();
+                return await cache.GetOrCreateAsync(orgId, CampuszaCache.Exams, suffix, CampuszaCache.ExamsTtl, BuildPublishedOrAdminResults);
+            }
+
+            return await BuildPublishedOrAdminResults();
         }
 
         public async Task<ExamStudentHistoryRes> GetStudentHistory(ExamStudentHistoryReq req)

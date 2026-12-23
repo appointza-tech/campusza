@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { homeworkService, type StudentHomeworkPage } from "@/services/homework.s
 import { formatDisplayDate, formatShortDate, localDateYmd, shiftYmd } from "@/utils/date";
 import { sessionClassExtras, studentClassLine } from "@/utils/class-label";
 import { useOrgType } from "@/hooks/use-org-type";
+import { PORTAL_STALE_MS, portalQueryKeys } from "@/lib/query-client";
 
 const emptyPage = (): StudentHomeworkPage => ({
   studentid: "",
@@ -27,31 +29,8 @@ const StudentHomework = () => {
   const { terms: orgWords } = useOrgType();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(localDateYmd());
-  const [page, setPage] = useState<StudentHomeworkPage>(emptyPage);
-
-  const loadPage = useCallback(
-    async (date: string) => {
-      setLoading(true);
-      try {
-        const data = await homeworkService.getStudentHomeworkPage(date);
-        setPage(data);
-        setSelectedDate(data.date || date);
-      } catch (error) {
-        console.error("Failed to load student homework:", error);
-        toast({
-          title: "Could not load homework",
-          description: "Please sign in again or try another date.",
-          variant: "destructive",
-        });
-        setPage(emptyPage());
-      } finally {
-        setLoading(false);
-      }
-    },
-    [toast]
-  );
+  const [studentId, setStudentId] = useState("");
 
   useEffect(() => {
     const raw = localStorage.getItem("campusza_user");
@@ -65,12 +44,32 @@ const StudentHomework = () => {
         navigate("/signin");
         return;
       }
+      setStudentId(user.studentId);
     } catch {
       navigate("/signin");
-      return;
     }
-    loadPage(localDateYmd());
-  }, [loadPage, navigate]);
+  }, [navigate]);
+
+  const homeworkQuery = useQuery({
+    queryKey: portalQueryKeys.homework("student", studentId, selectedDate),
+    queryFn: () => homeworkService.getStudentHomeworkPage(selectedDate),
+    enabled: Boolean(studentId),
+    staleTime: PORTAL_STALE_MS.homework,
+    refetchOnWindowFocus: false,
+  });
+
+  const loading = homeworkQuery.isLoading || homeworkQuery.isFetching;
+  const page = homeworkQuery.data ?? emptyPage();
+
+  useEffect(() => {
+    if (!homeworkQuery.error) return;
+    console.error("Failed to load student homework:", homeworkQuery.error);
+    toast({
+      title: "Could not load homework",
+      description: "Please sign in again or try another date.",
+      variant: "destructive",
+    });
+  }, [homeworkQuery.error, toast]);
 
   const homeworkCount = useMemo(
     () => page.subjects.reduce((sum, group) => sum + group.homework.length, 0),
@@ -105,7 +104,6 @@ const StudentHomework = () => {
               onClick={() => {
                 const next = shiftYmd(selectedDate, -1);
                 setSelectedDate(next);
-                loadPage(next);
               }}
               disabled={loading}
             >
@@ -117,7 +115,6 @@ const StudentHomework = () => {
               onChange={(e) => {
                 if (!e.target.value) return;
                 setSelectedDate(e.target.value);
-                loadPage(e.target.value);
               }}
               className="w-[160px]"
             />
@@ -127,7 +124,6 @@ const StudentHomework = () => {
               onClick={() => {
                 const next = shiftYmd(selectedDate, 1);
                 setSelectedDate(next);
-                loadPage(next);
               }}
               disabled={loading}
             >

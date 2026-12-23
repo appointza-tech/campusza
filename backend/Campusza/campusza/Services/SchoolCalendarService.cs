@@ -12,17 +12,20 @@ namespace Campusza.Services.Campusza
         private readonly IQueryBuilderProvider querybuilderprovider;
         private readonly RequestState requeststate;
         private readonly TermService termService;
+        private readonly CampuszaCache? cache;
 
         public SchoolCalendarService(
             IDbProvider dbprovider,
             IQueryBuilderProvider querybuilderprovider,
             RequestState requeststate,
-            TermService termService)
+            TermService termService,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
             this.requeststate = requeststate;
             this.termService = termService;
+            this.cache = cache;
         }
 
         public async Task<SchoolCalendarPageRes> GetPage(SchoolCalendarPageReq req)
@@ -31,9 +34,20 @@ namespace Campusza.Services.Campusza
             if (string.IsNullOrWhiteSpace(req.termid))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Term is required.");
 
+            if (cache != null)
+            {
+                return await cache.GetOrCreateAsync(orgId, CampuszaCache.Calendar, "term:" + req.termid.Trim(), CampuszaCache.CalendarTtl,
+                    () => LoadPageAsync(orgId, req.termid));
+            }
+
+            return await LoadPageAsync(orgId, req.termid);
+        }
+
+        private async Task<SchoolCalendarPageRes> LoadPageAsync(string orgId, string termId)
+        {
             var terms = await termService.Select(new TermSelectReq
             {
-                id = req.termid,
+                id = termId,
                 organizationid = orgId,
             });
             var term = terms.FirstOrDefault();
@@ -43,8 +57,8 @@ namespace Campusza.Services.Campusza
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
-                var weekly = await SelectWeeklyRulesTransaction(db, orgId, req.termid);
-                var overrides = await SelectDayOverridesTransaction(db, orgId, req.termid);
+                var weekly = await SelectWeeklyRulesTransaction(db, orgId, termId);
+                var overrides = await SelectDayOverridesTransaction(db, orgId, termId);
                 return new SchoolCalendarPageRes
                 {
                     term = term,
@@ -88,6 +102,7 @@ namespace Campusza.Services.Campusza
                 await UpsertWeeklyRuleTransaction(db, rule);
             }
 
+            cache?.Invalidate(orgId, CampuszaCache.Calendar);
             return await GetPage(new SchoolCalendarPageReq { termid = req.termid, organizationid = orgId });
         }
 
@@ -103,6 +118,7 @@ namespace Campusza.Services.Campusza
                 await SoftDeleteWeeklyRuleTransaction(db, req.id);
             }
 
+            cache?.Invalidate(orgId, CampuszaCache.Calendar);
             return await GetPage(new SchoolCalendarPageReq { termid = req.termid, organizationid = orgId });
         }
 
@@ -140,6 +156,7 @@ namespace Campusza.Services.Campusza
                 await UpsertDayOverrideTransaction(db, item);
             }
 
+            cache?.Invalidate(orgId, CampuszaCache.Calendar);
             return await GetPage(new SchoolCalendarPageReq { termid = req.termid, organizationid = orgId });
         }
 
@@ -155,6 +172,7 @@ namespace Campusza.Services.Campusza
                 await SoftDeleteDayOverrideTransaction(db, req.id);
             }
 
+            cache?.Invalidate(orgId, CampuszaCache.Calendar);
             return await GetPage(new SchoolCalendarPageReq { termid = req.termid, organizationid = orgId });
         }
 

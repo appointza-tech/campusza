@@ -1,5 +1,6 @@
 import apiClient, { ActionRes } from './api.service';
 import { StaffLeave } from '@/models/staff.model';
+import { invalidatePortalReads } from '@/lib/query-client';
 
 type StoredUser = {
   userId?: string;
@@ -107,6 +108,8 @@ class StaffLeaveService {
     const response = await apiClient.post<ActionRes<StaffLeave>>(`${this.endpoint}/Save`, {
       item: this.mapToServer(data),
     });
+    await invalidatePortalReads('timetable');
+    await invalidatePortalReads('notices');
     return this.mapFromServer(response.data.item);
   }
 
@@ -114,6 +117,8 @@ class StaffLeaveService {
     const response = await apiClient.post<ActionRes<StaffLeave>>(`${this.endpoint}/Save`, {
       item: this.mapToServer(data),
     });
+    await invalidatePortalReads('timetable');
+    await invalidatePortalReads('notices');
     return this.mapFromServer(response.data.item);
   }
 
@@ -121,6 +126,7 @@ class StaffLeaveService {
     const response = await apiClient.post<ActionRes<boolean>>(`${this.endpoint}/Delete`, {
       item: { id, organizationid: this.getOrganizationId() },
     });
+    await invalidatePortalReads('timetable');
     return response.data.item;
   }
 }

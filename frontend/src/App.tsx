@@ -1,7 +1,8 @@
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/lib/query-client";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AdminAcademicYearProvider, useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
@@ -71,8 +72,6 @@ import ParentResults from "./pages/parent/ParentResults";
 import ParentNotifications from "./pages/parent/ParentNotifications";
 import ParentFees from "./pages/parent/ParentFees";
 import ParentProfile from "./pages/parent/ParentProfile";
-
-const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

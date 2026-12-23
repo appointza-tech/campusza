@@ -13,19 +13,28 @@ namespace Campusza.Services.Campusza
         RequestState requeststate;
         StaffService staffService;
         SchoolNoticeService schoolNoticeService;
+        CampuszaCache? cache;
 
         public StaffLeaveService(
             IDbProvider dbprovider,
             IQueryBuilderProvider querybuilderprovider,
             RequestState requeststate,
             StaffService staffService,
-            SchoolNoticeService schoolNoticeService)
+            SchoolNoticeService schoolNoticeService,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
             this.requeststate = requeststate;
             this.staffService = staffService;
             this.schoolNoticeService = schoolNoticeService;
+            this.cache = cache;
+        }
+
+        private void InvalidateTimetable(string? organizationId)
+        {
+            var orgId = (organizationId ?? "").Trim();
+            cache?.Invalidate(orgId, CampuszaCache.Timetable);
         }
 
         public async Task<List<StaffLeave>> Select(StaffLeaveSelectReq req)
@@ -103,6 +112,7 @@ namespace Campusza.Services.Campusza
                 await db.Connect();
                 await InsertTransaction(db, leave);
             }
+            InvalidateTimetable(leave.organizationid);
             return leave;
         }
 
@@ -186,6 +196,7 @@ namespace Campusza.Services.Campusza
                 await UpdateTransaction(db, leave);
             }
 
+            InvalidateTimetable(leave.organizationid);
             await TryNotifyLeaveDecisionAsync(previous, leave);
             return leave;
         }
@@ -250,7 +261,10 @@ namespace Campusza.Services.Campusza
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
-                return await DeleteTransaction(db, req);
+                var deleted = await DeleteTransaction(db, req);
+                if (deleted)
+                    InvalidateTimetable(req.organizationid);
+                return deleted;
             }
         }
 

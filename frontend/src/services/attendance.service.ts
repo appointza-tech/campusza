@@ -1,6 +1,7 @@
 import apiClient, { ActionRes } from './api.service';
 import { Attendance } from '@/models/attendance.model';
 import { staffService } from './staff.service';
+import { invalidatePortalReads } from '@/lib/query-client';
 
 export interface StudentWithAttendanceItem {
     id: string;
@@ -199,6 +200,8 @@ class AttendanceService {
                 },
             }
         );
+        await invalidatePortalReads('attendance');
+        await invalidatePortalReads('dashboard');
         return mapPageFromServer((response.data.item ?? {}) as Record<string, unknown>);
     }
 

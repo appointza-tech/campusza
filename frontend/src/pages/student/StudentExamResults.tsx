@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { examService } from "@/services/exam.service";
 import type { ExamSeries, ExamStudentResults } from "@/models/exam.model";
 import { Printer } from "lucide-react";
+import { PORTAL_STALE_MS, portalQueryKeys, queryClient } from "@/lib/query-client";
 
 const StudentExamResults = () => {
   const navigate = useNavigate();
@@ -39,8 +40,12 @@ const StudentExamResults = () => {
 
   useEffect(() => {
     setSeriesLoading(true);
-    examService
-      .selectSeries()
+    queryClient
+      .fetchQuery({
+        queryKey: portalQueryKeys.results("student", studentId || "series"),
+        queryFn: () => examService.selectSeries(),
+        staleTime: PORTAL_STALE_MS.results,
+      })
       .then((list) => setSeriesList(list.filter((s) => s.status === "Results Published")))
       .catch(() => setSeriesList([]))
       .finally(() => setSeriesLoading(false));
@@ -50,7 +55,11 @@ const StudentExamResults = () => {
     if (!seriesId || !studentId) return;
     setError("");
     try {
-      const data = await examService.getStudentExamResults(seriesId, studentId);
+      const data = await queryClient.fetchQuery({
+        queryKey: portalQueryKeys.results("student", studentId, seriesId),
+        queryFn: () => examService.getStudentExamResults(seriesId, studentId),
+        staleTime: PORTAL_STALE_MS.results,
+      });
       setResults(data);
     } catch {
       setResults(null);

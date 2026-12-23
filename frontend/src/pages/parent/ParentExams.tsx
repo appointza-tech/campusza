@@ -1,52 +1,40 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { ParentChildSelector } from "@/components/parent/ParentChildSelector";
 import { useParentStudent } from "@/hooks/useParentStudent";
 import { parentService } from "@/services/parent.service";
 import { formatDisplayDate, localDateYmd } from "@/utils/date";
+import { PORTAL_STALE_MS, portalQueryKeys } from "@/lib/query-client";
 
 type ExamRow = { subjectname: string; examdate: string; starttime: string; seriesname: string };
 
 export default function ParentExams() {
   const { children, studentId, loading: childLoading, selectStudent } = useParentStudent();
-  const [exams, setExams] = useState<ExamRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  const examsQuery = useQuery({
+    queryKey: portalQueryKeys.exams("parent", studentId),
+    queryFn: async () => {
+      const data = await parentService.getExamTimetablePage(studentId);
+      const raw = data as Record<string, unknown>;
+      return Array.isArray(raw.exams)
+        ? raw.exams.map((e) => {
+            const row = e as Record<string, unknown>;
+            return {
+              subjectname: String(row.subjectname ?? ""),
+              examdate: String(row.examdate ?? "").slice(0, 10),
+              starttime: String(row.starttime ?? ""),
+              seriesname: String(row.seriesname ?? ""),
+            };
+          })
+        : [];
+    },
+    enabled: Boolean(studentId) && !childLoading,
+    staleTime: PORTAL_STALE_MS.exams,
+    refetchOnWindowFocus: false,
+  });
+  const exams = examsQuery.data ?? [];
+  const loading = childLoading || examsQuery.isLoading;
 
-  useEffect(() => {
-    if (childLoading || !studentId) return;
-    let cancelled = false;
-    setLoading(true);
-    parentService
-      .getExamTimetablePage(studentId)
-      .then((data) => {
-        if (cancelled) return;
-        const raw = data as Record<string, unknown>;
-        setExams(
-          Array.isArray(raw.exams)
-            ? raw.exams.map((e) => {
-                const row = e as Record<string, unknown>;
-                return {
-                  subjectname: String(row.subjectname ?? ""),
-                  examdate: String(row.examdate ?? "").slice(0, 10),
-                  starttime: String(row.starttime ?? ""),
-                  seriesname: String(row.seriesname ?? ""),
-                };
-              })
-            : [],
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setExams([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [studentId, childLoading]);
-
-  // Upcoming = today or later (local date); past exams move to their own list.
   const { upcoming, past } = useMemo(() => {
     const today = localDateYmd();
     const sorted = [...exams].sort((a, b) => (a.examdate + a.starttime).localeCompare(b.examdate + b.starttime));

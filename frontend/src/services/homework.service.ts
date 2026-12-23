@@ -2,6 +2,7 @@ import apiClient, { ActionRes } from './api.service';
 import { staffService } from './staff.service';
 import { localDateYmd } from '@/utils/date';
 import { readAuthSession } from '@/utils/auth-session';
+import { invalidatePortalReads } from '@/lib/query-client';
 
 export interface StaffHomeworkItem {
     id: string;
@@ -285,6 +286,7 @@ class HomeworkService {
                 duedate: data.duedate ?? '',
             },
         });
+        await invalidatePortalReads('homework');
         return mapPage((response.data.item ?? {}) as Record<string, unknown>);
     }
 
@@ -304,6 +306,7 @@ class HomeworkService {
                 },
             },
         });
+        await invalidatePortalReads('homework');
         return mapPage((response.data.item ?? {}) as Record<string, unknown>);
     }
 }

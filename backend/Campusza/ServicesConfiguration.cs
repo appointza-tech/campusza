@@ -8,6 +8,7 @@ namespace Campusza
         public static void AddCustomServices(this IServiceCollection services)
         {
             services.AddSingleton<IQueryBuilderProvider, QueryBuilderProvider>();
+            services.AddSingleton<Campusza.Services.Campusza.CampuszaCache>();
             services.AddTransient<CustomCryptography>();
             services.AddSingleton<AwsS3Service>();
 

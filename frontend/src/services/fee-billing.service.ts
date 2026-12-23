@@ -3,6 +3,7 @@ import { staffService } from "./staff.service";
 import { describeApiError } from "@/utils/api-error";
 import { readAuthSession } from "@/utils/auth-session";
 import { toast } from "@/hooks/use-toast";
+import { invalidatePortalReads } from "@/lib/query-client";
 
 function org() {
   return {
@@ -135,8 +136,10 @@ export const feeBillingService = {
     link.click();
     URL.revokeObjectURL(url);
   },
-  sendReminder(item: Record<string, unknown>) {
-    return post<number>("SendReminder", item);
+  async sendReminder(item: Record<string, unknown>) {
+    const sent = await post<number>("SendReminder", item);
+    await invalidatePortalReads("notices");
+    return sent;
   },
   daily(date: string) {
     return post<{ total: number; bymode: { label: string; amount: number }[]; bycashier: { label: string; amount: number }[] }>("Daily", { date });

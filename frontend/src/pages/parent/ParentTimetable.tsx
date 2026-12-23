@@ -1,61 +1,51 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CalendarDays } from "lucide-react";
 import { useParentStudent } from "@/hooks/useParentStudent";
-import { pageService } from "@/services/page.service";
 import { ParentChildSelector } from "@/components/parent/ParentChildSelector";
 import { parentService } from "@/services/parent.service";
 import { localDateYmd } from "@/utils/date";
+import { PORTAL_STALE_MS, portalQueryKeys } from "@/lib/query-client";
 
 export default function ParentTimetable() {
   const { children, studentId, activeChild, loading: childLoading, selectStudent } = useParentStudent();
-  const [items, setItems] = useState<{ subject: string; time: string; staffname: string; day?: string }[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [timetableConfigured, setTimetableConfigured] = useState(true);
-
-  useEffect(() => {
-    if (!studentId) {
-      if (!childLoading) setLoading(false);
-      return;
-    }
-    setLoading(true);
-    parentService
-      .getTimetablePage(studentId, localDateYmd())
-      .then((data) => {
-        const raw = data as Record<string, unknown>;
-        const today = Array.isArray(raw.todayitems) ? raw.todayitems : [];
-        const week = Array.isArray(raw.weekitems)
-          ? raw.weekitems
-          : Array.isArray(raw.schedule)
-            ? raw.schedule
-            : Array.isArray(raw.items)
-              ? raw.items
-              : [];
-        const source = today.length > 0 ? today : week;
-        setTimetableConfigured(source.length > 0 || Boolean(raw.hasSchedule) || Boolean(raw.hasschedule));
-        setItems(
-          source.map((t) => {
-            const row = t as Record<string, unknown>;
-            return {
-              subject: String(row.subject ?? row.subjectname ?? ""),
-              time: String(row.time ?? row.starttime ?? ""),
-              staffname: String(row.staffname ?? row.teacher ?? ""),
-              day: String(row.day ?? ""),
-            };
-          })
-        );
-        if (today.length === 0 && week.length === 0) {
-          setTimetableConfigured(false);
-        }
-      })
-      .catch(() => {
-        setItems([]);
-        setTimetableConfigured(false);
-      })
-      .finally(() => setLoading(false));
-  }, [studentId, childLoading]);
-
+  const date = localDateYmd();
+  const timetableQuery = useQuery({
+    queryKey: portalQueryKeys.timetable("parent", studentId, date),
+    queryFn: async () => {
+      const data = await parentService.getTimetablePage(studentId, date);
+      const raw = data as Record<string, unknown>;
+      const today = Array.isArray(raw.todayitems) ? raw.todayitems : [];
+      const week = Array.isArray(raw.weekitems)
+        ? raw.weekitems
+        : Array.isArray(raw.schedule)
+          ? raw.schedule
+          : Array.isArray(raw.items)
+            ? raw.items
+            : [];
+      const source = today.length > 0 ? today : week;
+      return {
+        timetableConfigured:
+          today.length === 0 && week.length === 0
+            ? false
+            : source.length > 0 || Boolean(raw.hasSchedule) || Boolean(raw.hasschedule),
+        items: source.map((t) => {
+          const row = t as Record<string, unknown>;
+          return {
+            subject: String(row.subject ?? row.subjectname ?? ""),
+            time: String(row.time ?? row.starttime ?? ""),
+            staffname: String(row.staffname ?? row.teacher ?? ""),
+            day: String(row.day ?? ""),
+          };
+        }),
+      };
+    },
+    enabled: Boolean(studentId) && !childLoading,
+    staleTime: PORTAL_STALE_MS.timetable,
+    refetchOnWindowFocus: false,
+  });
+  const loading = childLoading || timetableQuery.isLoading;
+  const items = timetableQuery.data?.items ?? [];
+  const timetableConfigured = timetableQuery.isError ? false : (timetableQuery.data?.timetableConfigured ?? true);
   const childName = activeChild?.studentname || "your child";
 
   return (
@@ -67,7 +57,7 @@ export default function ParentTimetable() {
         </div>
         <ParentChildSelector children={children} value={studentId} onChange={selectStudent} loading={childLoading} />
         <ul className="space-y-3">
-          {loading || childLoading ? (
+          {loading ? (
             <>
               <li className="h-16 animate-pulse rounded bg-muted" />
               <li className="h-16 animate-pulse rounded bg-muted" />

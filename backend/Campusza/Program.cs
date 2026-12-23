@@ -115,8 +115,13 @@ namespace Campusza
             if (redisConfigured)
                 healthChecks.AddRedis(redisConnection!, name: "redis");
             
-            // Add caching services
-            builder.Services.AddMemoryCache();
+            // Add caching services. SizeLimit keeps school-data and auth entries bounded.
+            builder.Services.AddMemoryCache(options =>
+            {
+                options.SizeLimit = 20_000;
+                options.CompactionPercentage = 0.25;
+            });
+            builder.Services.AddSingleton<Campusza.Services.Campusza.CampuszaCache>();
             if (redisConfigured)
             {
                 builder.Services.AddStackExchangeRedisCache(options =>

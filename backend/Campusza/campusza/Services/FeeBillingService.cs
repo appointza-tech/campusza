@@ -163,12 +163,14 @@ namespace Campusza.Services.Campusza
         private readonly IDbProvider dbprovider;
         private readonly OrganizationIdResolver organizationIdResolver;
         private readonly ISchoolMessageProvider messages;
+        private readonly CampuszaCache? cache;
 
-        public FeeBillingService(IDbProvider dbprovider, OrganizationIdResolver organizationIdResolver, ISchoolMessageProvider messages)
+        public FeeBillingService(IDbProvider dbprovider, OrganizationIdResolver organizationIdResolver, ISchoolMessageProvider messages, CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.organizationIdResolver = organizationIdResolver;
             this.messages = messages;
+            this.cache = cache;
         }
 
         public async Task<string> SavePlan(FeePlanReq req)
@@ -835,6 +837,8 @@ namespace Campusza.Services.Campusza
                 await db.ExecuteNonQuery(notice);
                 sent++;
             }
+            if (sent > 0)
+                cache?.Invalidate(org, CampuszaCache.Notices);
             return sent;
         }
 

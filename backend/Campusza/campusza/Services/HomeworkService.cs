@@ -16,6 +16,7 @@ namespace Campusza.Services.Campusza
         private readonly StaffScheduleService staffScheduleService;
         private readonly StudentEnrollmentService studentEnrollmentService;
         private readonly ParentAccessGuard parentAccessGuard;
+        private readonly CampuszaCache? cache;
 
         public HomeworkService(
             IDbProvider dbprovider,
@@ -25,7 +26,8 @@ namespace Campusza.Services.Campusza
             ClassService classService,
             StaffScheduleService staffScheduleService,
             StudentEnrollmentService studentEnrollmentService,
-            ParentAccessGuard parentAccessGuard)
+            ParentAccessGuard parentAccessGuard,
+            CampuszaCache? cache = null)
         {
             this.dbprovider = dbprovider;
             this.querybuilderprovider = querybuilderprovider;
@@ -35,10 +37,29 @@ namespace Campusza.Services.Campusza
             this.staffScheduleService = staffScheduleService;
             this.studentEnrollmentService = studentEnrollmentService;
             this.parentAccessGuard = parentAccessGuard;
+            this.cache = cache;
         }
 
         public async Task<List<HomeworkAssignment>> Select(HomeworkSelectReq req)
         {
+            var orgId = req.organizationid?.Trim() ?? "";
+            if (cache != null && !string.IsNullOrWhiteSpace(orgId))
+            {
+                var suffix = string.Join("|",
+                    req.id ?? "",
+                    req.staffid ?? "",
+                    req.classid ?? "",
+                    req.academicyear ?? "",
+                    req.fromdate?.ToString("yyyy-MM-dd") ?? "",
+                    req.todate?.ToString("yyyy-MM-dd") ?? "");
+                return await cache.GetOrCreateAsync(orgId, CampuszaCache.Homework, suffix, CampuszaCache.HomeworkTtl, async () =>
+                {
+                    using IDb db = await dbprovider.GetDb();
+                    await db.Connect();
+                    return await SelectTransaction(db, req);
+                });
+            }
+
             using (IDb db = await dbprovider.GetDb())
             {
                 await db.Connect();
@@ -375,6 +396,8 @@ namespace Campusza.Services.Campusza
                     await InsertTransaction(db, assignment);
             }
 
+            cache?.Invalidate(orgId, CampuszaCache.Homework);
+
             return await GetStaffHomeworkPage(new StaffHomeworkPageReq
             {
                 organizationid = orgId,
@@ -408,7 +431,22 @@ namespace Campusza.Services.Campusza
                 await db.ExecuteNonQuery(command);
             }
 
+            var orgId = FirstOrg(req.organizationid, pageReq.organizationid);
+            cache?.Invalidate(orgId, CampuszaCache.Homework);
+
             return await GetStaffHomeworkPage(pageReq);
+        }
+
+        private string FirstOrg(params string?[] values)
+        {
+            foreach (var value in values)
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value.Trim();
+            }
+            if (requeststate.usercontext?.organisationid > 0)
+                return requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
+            return "";
         }
 
         private async Task<List<StaffHomeworkSlot>> BuildTodayScheduleSlotsAsync(
