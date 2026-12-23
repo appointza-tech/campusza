@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { getApiBaseUrl } from '@/utils/environment.util';
-import { clearAuthSession, readAuthSession, stripClosedScreen } from '@/utils/auth-session';
+import { clearAuthSession, readAuthSession, readAuthToken, stripClosedScreen } from '@/utils/auth-session';
 import { readAcademicYearId } from '@/utils/academic-year-session';
 
 function hasText(value: unknown): boolean {
@@ -73,6 +73,10 @@ function enrichActionRequestItem(item: Record<string, unknown>) {
 apiClient.interceptors.request.use(
   (config) => {
     config.baseURL = getApiBaseUrl();
+    const token = readAuthToken();
+    if (token) {
+      config.headers.set("Authorization", `Bearer ${token}`);
+    }
     const data = config.data;
     if (data && typeof data === "object" && data !== null && "item" in data) {
       const body = data as { item?: unknown };
@@ -93,7 +97,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error?.response?.status;
-    if ((status === 401 || status === 403) && readAuthSession()) {
+    if (status === 401 && readAuthSession()) {
       clearAuthSession();
       const path = stripClosedScreen(window.location.pathname + window.location.search);
       if (!authRedirectPending && !window.location.pathname.startsWith('/signin')) {

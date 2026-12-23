@@ -7,7 +7,7 @@ import type {
   OrganizationAssetSelectReq,
 } from '@/models/asset.model';
 import { getApiBaseUrl } from '@/utils/environment.util';
-import { readAuthSession } from '@/utils/auth-session';
+import { readAuthSession, readAuthToken } from '@/utils/auth-session';
 
 function mapAsset(data: Record<string, unknown>): OrganizationAsset {
   return {
@@ -113,6 +113,8 @@ class AssetService {
     const userEmail = (email ?? ctx.email).trim();
     const params = new URLSearchParams({ organizationid: org });
     if (userEmail) params.set('email', userEmail);
+    const token = readAuthToken();
+    if (token) params.set('access_token', token);
     return `${getApiBaseUrl()}${this.endpoint}/Download/${encodeURIComponent(assetId)}?${params.toString()}`;
   }
 }

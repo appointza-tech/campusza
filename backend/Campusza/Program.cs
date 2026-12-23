@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 
 namespace Campusza
 {
-    public class Program
+    public partial class Program
     {
         public static async Task Main(string[] args)
         {
@@ -84,6 +84,7 @@ namespace Campusza
                             "http://localhost:3000",      // React development server
                             "http://localhost:8080",      // Your current server port
                             "http://localhost:8087",      // school-hub Vite dev (npm run dev)
+                            "http://localhost:4200",      // local SPA dev
                             "http://localhost:5052",      // Local API + SPA same host
                             "http://192.168.29.69:8080",  // Your current network IP
                             "http://192.168.31.122:8080", // Your network IP
@@ -155,6 +156,27 @@ namespace Campusza
             AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
             builder.Services.AddScoped<IDbProvider, PostgreSQLProvider>();
             builder.Services.AddCustomServices();
+            var jwtSecret = Campusza.Services.Campusza.CampuszaAuth.ResolveSecret(builder.Configuration, builder.Environment);
+            builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = Campusza.Services.Campusza.CampuszaAuth.ValidationParameters(jwtSecret);
+                    options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            if (string.IsNullOrEmpty(context.Token) &&
+                                context.Request.Path.StartsWithSegments("/api/campusza/OrganizationAsset/Download"))
+                            {
+                                var queryToken = context.Request.Query["access_token"].FirstOrDefault();
+                                if (!string.IsNullOrWhiteSpace(queryToken))
+                                    context.Token = queryToken;
+                            }
+                            return Task.CompletedTask;
+                        },
+                    };
+                });
+            builder.Services.AddAuthorization();
             builder.Services.Configure<CookiePolicyOptions>(options =>
             {
                 options.MinimumSameSitePolicy = SameSiteMode.Unspecified;
@@ -224,6 +246,9 @@ namespace Campusza
             app.UseStaticFiles();
             app.UseMiddleware<MobileRedirectMiddleware>();
             app.UseRouting();
+            app.UseAuthentication();
+            app.UseMiddleware<Campusza.Services.Campusza.CampuszaAuthMiddleware>();
+            app.UseAuthorization();
             app.MapControllers();
 
             // Root "/" is served by MapFallback (wwwroot/index.html) when the SPA is published there.

@@ -10,6 +10,8 @@ export type AuthSession = {
   organizationId?: string;
   /** Platform super admin (users.isfactory). */
   isFactory?: boolean;
+  /** Signed JWT from the login response. */
+  token?: string;
 };
 
 const STORAGE_KEY = "campusza_user";
@@ -61,8 +63,10 @@ export function normalizeAuthUser(raw: Record<string, unknown>): AuthSession | n
     "OrganizationId",
   ]);
   const isFactory = parseIsFactoryRaw(raw);
+  const token = pickString(raw, ["token", "Token", "accessToken", "access_token"]);
 
   if (!email && !mobile && !userId) return null;
+  if (!token) return null;
 
   return {
     userId: userId || undefined,
@@ -71,7 +75,12 @@ export function normalizeAuthUser(raw: Record<string, unknown>): AuthSession | n
     role,
     organizationId: organizationId || undefined,
     isFactory: isFactory || undefined,
+    token,
   };
+}
+
+export function readAuthToken(): string {
+  return readAuthSession()?.token?.trim() || "";
 }
 
 export function readAuthSession(): AuthSession | null {

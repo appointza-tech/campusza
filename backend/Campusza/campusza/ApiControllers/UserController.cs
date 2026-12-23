@@ -13,13 +13,32 @@ namespace Campusza.Controllers.Campusza
         ILogger<UserController> logger;
         UserService userService;
         UserLoginService userLoginService;
+        private readonly IConfiguration configuration;
+        private readonly IHostEnvironment environment;
 
-        public UserController(ILogger<UserController> logger, UserService userService, UserLoginService userLoginService)
+        public UserController(
+            ILogger<UserController> logger,
+            UserService userService,
+            UserLoginService userLoginService,
+            IConfiguration configuration,
+            IHostEnvironment environment)
         {
             this.logger = logger;
             this.userService = userService;
             this.userLoginService = userLoginService;
+            this.configuration = configuration;
+            this.environment = environment;
         }
+
+        private UserLoginRes WithToken(UserLoginRes login)
+        {
+            var secret = CampuszaAuth.ResolveSecret(configuration, environment);
+            login.token = CampuszaAuth.IssueToken(secret, login);
+            return login;
+        }
+
+        private string CallerUserId() =>
+            CampuszaAuth.ReadCaller(HttpContext)?.userId ?? "";
 
         [HttpGet("Entity")]
         public async Task<ActionResult<ActionRes<User>>> Entity()
@@ -93,7 +112,7 @@ namespace Campusza.Controllers.Campusza
 
             if (req?.item == null)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Email and password are required.");
-            result.item = await userLoginService.Login(req.item);
+            result.item = WithToken(await userLoginService.Login(req.item));
 
             return Ok(result);
         }
@@ -112,7 +131,7 @@ namespace Campusza.Controllers.Campusza
             ActionRes<UserLoginRes> result = new ActionRes<UserLoginRes>();
             if (req?.item == null)
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Mobile number and password are required.");
-            result.item = await userLoginService.LoginWithMobile(req.item);
+            result.item = WithToken(await userLoginService.LoginWithMobile(req.item));
             return Ok(result);
         }
 
@@ -127,21 +146,27 @@ namespace Campusza.Controllers.Campusza
         [HttpPost("SetFamilySecret")]
         public async Task<ActionResult<ActionRes<bool>>> SetFamilySecret(ActionReq<FamilySecretReq> req)
         {
-            await userLoginService.SetFamilySecret(req.item);
+            var item = req.item ?? new FamilySecretReq();
+            item.userId = CallerUserId();
+            await userLoginService.SetFamilySecret(item);
             return Ok(new ActionRes<bool> { item = true });
         }
 
         [HttpPost("SendFamilyCode")]
         public async Task<ActionResult<ActionRes<bool>>> SendFamilyCode(ActionReq<FamilySecretReq> req)
         {
-            await userLoginService.SendFamilyCode(req.item);
+            var send = req.item ?? new FamilySecretReq();
+            send.userId = CallerUserId();
+            await userLoginService.SendFamilyCode(send);
             return Ok(new ActionRes<bool> { item = true });
         }
 
         [HttpPost("ConfirmFamilyCode")]
         public async Task<ActionResult<ActionRes<bool>>> ConfirmFamilyCode(ActionReq<FamilySecretReq> req)
         {
-            await userLoginService.ConfirmFamilyCode(req.item);
+            var confirm = req.item ?? new FamilySecretReq();
+            confirm.userId = CallerUserId();
+            await userLoginService.ConfirmFamilyCode(confirm);
             return Ok(new ActionRes<bool> { item = true });
         }
 
@@ -150,7 +175,8 @@ namespace Campusza.Controllers.Campusza
             ActionReq<UserSuperAdminFlagReq> req)
         {
             ActionRes<UserSuperAdminFlagRes> result = new ActionRes<UserSuperAdminFlagRes>();
-            result.item = await userLoginService.GetSuperAdminFlag(req.item?.email ?? "");
+            var caller = CampuszaAuth.ReadCaller(HttpContext);
+            result.item = await userLoginService.GetSuperAdminFlag(caller?.email ?? "");
             return Ok(result);
         }
 
@@ -158,7 +184,7 @@ namespace Campusza.Controllers.Campusza
         public async Task<ActionResult<ActionRes<UserLoginRes>>> UpdateProfile(ActionReq<UserProfileUpdateReq> req)
         {
             ActionRes<UserLoginRes> result = new ActionRes<UserLoginRes>();
-            result.item = await userLoginService.UpdateProfile(req.item);
+            result.item = WithToken(await userLoginService.UpdateProfile(req.item));
             return Ok(result);
         }
     }

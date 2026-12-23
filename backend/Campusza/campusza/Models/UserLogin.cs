@@ -50,6 +50,8 @@ namespace Campusza.Models.Campusza
         public bool isfactory { get; set; }
         /// <summary>True when this sign-in still used the date of birth or a temporary password.</summary>
         public bool mustchoosesecret { get; set; }
+        /// <summary>Signed JWT for Authorization: Bearer. Issued only after a successful sign-in.</summary>
+        public string token { get; set; } = "";
     }
 
     public class FamilySecretReq

@@ -33,6 +33,7 @@ export interface UserLoginRes {
     isfactory?: boolean;
     isFactory?: boolean;
     mustChooseSecret?: boolean;
+    token?: string;
 }
 
 function parseIsFactory(raw: Record<string, unknown>): boolean {
@@ -64,6 +65,7 @@ export function mapUserLoginFromApi(raw: Record<string, unknown> | null | undefi
     isfactory: isFactory,
     isFactory,
     mustChooseSecret: item.mustchoosesecret === true || item.mustChooseSecret === true,
+    token: String(item.token ?? item.Token ?? ""),
   };
 }
 

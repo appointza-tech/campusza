@@ -9,15 +9,28 @@ namespace Campusza.Services.Campusza
     {
         private readonly IDbProvider dbprovider;
         private readonly RequestState requeststate;
+        private readonly IHttpContextAccessor httpContextAccessor;
 
-        public OrganizationIdResolver(IDbProvider dbprovider, RequestState requeststate)
+        public OrganizationIdResolver(IDbProvider dbprovider, RequestState requeststate, IHttpContextAccessor? httpContextAccessor = null)
         {
             this.dbprovider = dbprovider;
             this.requeststate = requeststate;
+            this.httpContextAccessor = httpContextAccessor ?? new HttpContextAccessor();
         }
+
+        private CampuszaCaller? CurrentCaller() => CampuszaAuth.ReadCaller(httpContextAccessor.HttpContext);
 
         public async Task<string> RequireAsync(string organizationId, string email = "")
         {
+            var caller = CurrentCaller();
+            if (caller != null)
+            {
+                if (CampuszaAuth.ClientOrganizationConflicts(organizationId, caller) && !caller.isFactory)
+                    throw new AppException(AppException.ErrorCodes.BadRequest, "Organization does not match the signed-in account.");
+                if (!string.IsNullOrWhiteSpace(caller.organizationId))
+                    return caller.organizationId;
+            }
+
             var resolved = await ResolveAsync(organizationId, email);
             if (string.IsNullOrWhiteSpace(resolved))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "Organization ID is required.");
@@ -30,6 +43,14 @@ namespace Campusza.Services.Campusza
         /// </summary>
         public async Task<string> RequireTrustedAsync(string organizationId, string email = "")
         {
+            var caller = CurrentCaller();
+            if (caller != null && !string.IsNullOrWhiteSpace(caller.organizationId))
+            {
+                if (CampuszaAuth.ClientOrganizationConflicts(organizationId, caller) && !caller.isFactory)
+                    throw new AppException(AppException.ErrorCodes.BadRequest, "Organization does not match the signed-in account.");
+                return caller.organizationId;
+            }
+
             var trimmedEmail = email?.Trim() ?? "";
             if (string.IsNullOrWhiteSpace(trimmedEmail))
             {

@@ -47,7 +47,7 @@ public class RosterImportRulesTests
         Assert.Equal(1180, reviewed.Count(r => r.Status == "valid"));
         Assert.Equal(15, reviewed.Count(r => r.Status == "error"));
         Assert.Equal(5, reviewed.Count(r => r.Status == "duplicate"));
-        Assert.Contains(reviewed, r => r.Reason.Contains("No class named"));
+        Assert.Contains(reviewed, r => r.Reason.Contains("No section named"));
         Assert.Contains(reviewed, r => r.Reason.Contains("Date of birth"));
         Assert.Contains(reviewed, r => r.Status == "duplicate");
         Assert.Equal(before, classes.Count);
