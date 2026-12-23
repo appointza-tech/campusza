@@ -121,6 +121,7 @@ const AdminStudentDetail = () => {
             activeTab={activeTab}
             onTabChange={onTabChange}
             onSaved={() => void loadEnrollment(true)}
+            adminTools
           />
         )}
       </div>

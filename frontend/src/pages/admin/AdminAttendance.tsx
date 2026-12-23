@@ -61,6 +61,7 @@ import type { Class } from "@/models/class.model";
 import { referenceValueService } from "@/services/reference-value.service";
 import { ReferenceValueCategory, getReferenceValuesByCategory, type ReferenceValue } from "@/models/referencevalue.model";
 import { AttendanceSchoolCalendarDialog } from "@/components/attendance/AttendanceSchoolCalendarDialog";
+import { AttendanceClosedDayNotice } from "@/components/attendance/AttendanceClosedDayNotice";
 import { formatShortDate, isPastDateYmd, localDateYmd, shiftYmd, toDateInputValue } from "@/utils/date";
 import { describeApiError } from "@/utils/api-error";
 import { useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
@@ -704,6 +705,7 @@ const AdminAttendance = () => {
             Viewing a previous day — attendance is read-only. Select today or a future date to make changes.
           </p>
         ) : null}
+        <AttendanceClosedDayNotice date={selectedDate} />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList>

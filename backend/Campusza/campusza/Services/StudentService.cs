@@ -86,8 +86,9 @@ namespace Campusza.Services.Campusza
             {
                 queryBuilder.AddParameter("status", "=", "status", req.status, DbTypes.Types.String);
             }
-            // Always filter by active unless specified otherwise
-            queryBuilder.AddParameter("is_active", "=", "is_active", true, DbTypes.Types.Boolean);
+            // Lists stay on active students. A lookup by id, or an explicit include, can open left-school records for re-admission.
+            if (!req.includeinactive && string.IsNullOrWhiteSpace(req.id))
+                queryBuilder.AddParameter("is_active", "=", "is_active", true, DbTypes.Types.Boolean);
 
             queryBuilder.AddOrderBy(QueryBuilder.Order.ASC, "id");
 

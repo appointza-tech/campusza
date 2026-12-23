@@ -377,12 +377,11 @@ const AdminExamSeriesDetail = () => {
     seriesExamTypeName,
   ]);
 
-  const seriesEditable =
-    series?.status !== "Published" && series?.status !== "Cancelled";
   const seriesStatus = String(series?.status || "").trim().toLowerCase();
+  const statusKey = seriesStatus.replace(/\s+/g, "");
+  const seriesEditable = statusKey === "draft" || statusKey === "scheduled" || statusKey === "";
   const canPublishDates =
     sessions.length > 0 && (seriesStatus === "draft" || seriesStatus === "scheduled");
-  const statusKey = seriesStatus.replace(/\s+/g, "");
   const resultsPublished = statusKey === "resultspublished";
   const datesPublished = ["published", "inprogress", "completed"].includes(statusKey);
   const statusText = resultsPublished
@@ -749,7 +748,9 @@ const AdminExamSeriesDetail = () => {
               <p className="text-sm rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-100">
                 {series?.status === "Cancelled"
                   ? "This series is cancelled and can't be edited."
-                  : "Published series can't be edited. Unpublish to change it."}
+                  : resultsPublished
+                    ? "Results are published. Session dates stay locked."
+                    : "Published series can't be edited."}
               </p>
             ) : null}
             <div className="grid gap-4 md:grid-cols-3">
@@ -874,8 +875,8 @@ const AdminExamSeriesDetail = () => {
                 <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
                   <p>
                     No subjects are linked to this section/semester yet. Link subjects on{" "}
-                    <Link to="/admin/college" className="font-medium underline underline-offset-2">
-                      College Programmes
+                    <Link to="/admin/courses" className="font-medium underline underline-offset-2">
+                      Courses
                     </Link>{" "}
                     or{" "}
                     <Link to="/admin/classes" className="font-medium underline underline-offset-2">
@@ -989,10 +990,10 @@ const AdminExamSeriesDetail = () => {
                         {gap.subjectName} isn&apos;t added to {isCollegeExamMode ? "this section/semester" : (selectedGrade?.name || "this grade")} yet —{" "}
                         {isCollegeExamMode ? (
                           <Link
-                            to="/admin/college"
+                            to="/admin/courses"
                             className="font-medium underline underline-offset-2"
                           >
-                            Link subject on College Programmes
+                            Link subject on Courses
                           </Link>
                         ) : (
                           <button
@@ -1012,8 +1013,8 @@ const AdminExamSeriesDetail = () => {
                   <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
                     <p>
                       No subjects are linked to this section yet. Link subjects on{" "}
-                      <Link to="/admin/college" className="font-medium underline underline-offset-2">
-                        College Programmes
+                      <Link to="/admin/courses" className="font-medium underline underline-offset-2">
+                        Courses
                       </Link>{" "}
                       or{" "}
                       <Link to="/admin/classes" className="font-medium underline underline-offset-2">

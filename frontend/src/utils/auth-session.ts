@@ -222,7 +222,10 @@ export function canAccessPath(pathname: string, role: string): boolean {
     return p === "/admin/platform";
   }
   const r = normalizeSessionRole(role);
-  if (r === "admin" || r === "admin_staff") return p.startsWith("/admin");
+  if (r === "admin") return p.startsWith("/admin");
+  if (r === "admin_staff") {
+    return p.startsWith("/admin") && p !== "/admin/settings" && !p.startsWith("/admin/settings/");
+  }
   if (r === "student") return p.startsWith("/student") || p.startsWith("/parent");
   if (r === "parent") return p.startsWith("/parent");
   if (r === "staff") return p.startsWith("/staff");

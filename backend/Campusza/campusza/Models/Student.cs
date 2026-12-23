@@ -64,6 +64,8 @@ namespace Campusza.Models.Campusza
         public string academicyear { get; set; } = "";
         public string classid { get; set; } = "";
         public string status { get; set; } = "";
+        /// <summary>When true, include students marked inactive (left school) so they can be re-admitted.</summary>
+        public bool includeinactive { get; set; }
     }
 
     public class StudentDeleteReq

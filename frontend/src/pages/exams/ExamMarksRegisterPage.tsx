@@ -43,6 +43,13 @@ export function ExamMarksRegisterPage({ role }: Props) {
   const [classOptions, setClassOptions] = useState<{ id: string; name: string }[]>([]);
   const [seriesId, setSeriesId] = useState(() => searchParams.get("seriesId") || "");
   const [classId, setClassId] = useState(() => searchParams.get("classId") || "");
+
+  useEffect(() => {
+    const nextSeries = searchParams.get("seriesId") || "";
+    const nextClass = searchParams.get("classId") || "";
+    if (nextSeries) setSeriesId(nextSeries);
+    if (nextClass) setClassId(nextClass);
+  }, [searchParams]);
   const [register, setRegister] = useState<ExamMarkRegister | null>(null);
   const [edits, setEdits] = useState<Record<string, CellEdit>>({});
   const [loading, setLoading] = useState(false);
@@ -228,7 +235,7 @@ export function ExamMarksRegisterPage({ role }: Props) {
 
   const resultsPublished = (() => {
     const st = (seriesList.find((x) => x.id === seriesId)?.status || "").trim().toLowerCase().replace(/\s+/g, "");
-    return st === "resultspublished" || (register?.marksstatus || "").trim().toLowerCase() === "published";
+    return st === "resultspublished";
   })();
   const readOnly =
     register?.marksstatus === "Approved" ||

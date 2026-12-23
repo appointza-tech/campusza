@@ -1471,6 +1471,7 @@ namespace Campusza.Services.Campusza
         public async Task<AdminSettingsPageRes> GetAdminSettingsPage(PageReq req)
         {
             var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email);
+            await SettingsAccess.RequireOwnerAdminAsync(dbprovider, orgId, req.email);
 
             var refs = MapReferenceValues(await referenceValueService.Select(new ReferenceValueSelectReq
             {
@@ -1505,6 +1506,7 @@ namespace Campusza.Services.Campusza
         public async Task<string> SaveExamHalfDayLatestEnd(PageReq req)
         {
             var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email);
+            await SettingsAccess.RequireOwnerAdminAsync(dbprovider, orgId, req.email);
             var raw = (req.halfdaylatestend ?? "").Trim();
             if (raw.Length == 5) raw += ":00";
             if (!TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var parsed)
@@ -1564,6 +1566,7 @@ namespace Campusza.Services.Campusza
         public async Task<OrganizationBrandingItem> SaveOrganizationBranding(SaveOrganizationBrandingReq req)
         {
             var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email);
+            await SettingsAccess.RequireOwnerAdminAsync(dbprovider, orgId, req.email);
             if (string.IsNullOrWhiteSpace(req.name))
                 throw new AppException(AppException.ErrorCodes.BadRequest, "School name is required.");
 

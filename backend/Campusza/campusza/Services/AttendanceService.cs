@@ -414,7 +414,8 @@ namespace Campusza.Services.Campusza
                     attendance.organizationid = requeststate.usercontext.organisationid.ToString(CultureInfo.InvariantCulture);
                 if (attendance.date == DateTime.MinValue)
                     throw new AppException(AppException.ErrorCodes.BadRequest, "Date is required.");
-                if (attendance.date.Date < DateTime.Today)
+                var localToday = await GetOrgLocalTodayAsync(attendance.organizationid ?? "");
+                if (attendance.date.Date < localToday)
                     throw new AppException(AppException.ErrorCodes.BadRequest, "Attendance cannot be edited for previous days.");
 
                 attendance.status = NormalizeAttendanceStatus(attendance.status);

@@ -41,6 +41,7 @@ namespace Campusza.Services.Campusza
         public async Task<AdmissionNumberSettings> SaveSettings(AdmissionNumberSettingsSaveReq req)
         {
             var orgId = await organizationIdResolver.RequireAsync(req.organizationid, req.email);
+            await SettingsAccess.RequireOwnerAdminAsync(dbprovider, orgId, req.email);
             var settings = new AdmissionNumberSettings
             {
                 prefix = (req.prefix ?? "").Trim(),

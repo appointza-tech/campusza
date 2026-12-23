@@ -134,12 +134,16 @@ function seriesStatusBadgeLabel(row: SeriesRow) {
 
 function seriesLifecycleFlags(row: SeriesRow) {
   const st = normalizeSeriesStatus(row.status);
-  const isPublished = st === "published" || st === "dates published" || st === "scheduled";
+  const isPublished = st === "published" || st === "dates published";
   const isCompleted = (st === "published" || st === "scheduled") && seriesEndDatePassed(row);
   const canSchedule = st === "draft" && row.sessionCount > 0;
   const canPublish = st === "scheduled";
-  // Hide "Publish exam dates" once published OR completed OR results published
-  const canPublishDates = (canSchedule || canPublish) && !isPublished && !isCompleted && !["results published", "resultspublished"].includes(st as string);
+  // Draft with sessions can schedule+publish; Scheduled can still publish dates from the list.
+  const canPublishDates =
+    (canSchedule || canPublish) &&
+    !isPublished &&
+    !isCompleted &&
+    !["results published", "resultspublished"].includes(st as string);
   return {
     st,
     canSchedule,

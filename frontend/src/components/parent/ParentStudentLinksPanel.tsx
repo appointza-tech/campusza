@@ -55,7 +55,7 @@ export function ParentStudentLinksPanel({ studentId }: Props) {
         organizationid: orgId,
       })) as { parentuserid?: string };
       setParentUserId(String(res.parentuserid ?? ""));
-      toast({ title: "Parent account created", description: "Setup email sent if mail is configured." });
+      toast({ title: "Parent account created", description: "Setup email sent if mail is configured. Link this account to the student next." });
     } catch {
       toast({ title: "Could not create parent", variant: "destructive" });
     } finally {
@@ -102,6 +102,10 @@ export function ParentStudentLinksPanel({ studentId }: Props) {
         <CardTitle className="text-base">Parent portal access</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Most families use the student sign-in mobile. That one login opens the student app or the guardian view
+          for this child. Use this panel only for a separate parent email account that can see more than one child.
+        </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <div>
             <Label>Parent email</Label>

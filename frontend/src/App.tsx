@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AdminAcademicYearProvider, useAdminAcademicYear } from "@/contexts/AdminAcademicYearContext";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
-import { GuestOnly, RequireAuth, AdminSchoolRouteGuard } from "@/components/auth/RequireAuth";
+import { GuestOnly, RequireAuth, AdminSchoolRouteGuard, AdminSettingsRouteGuard } from "@/components/auth/RequireAuth";
 import Index from "./pages/Index";
 import SignIn from "./pages/SignIn";
 import ForgotPasswordPage from "./pages/auth/ForgotPassword";
@@ -138,7 +138,9 @@ const App = () => (
             <Route path="approvals" element={<AdminApprovals />} />
             <Route path="class-config" element={<AdminClassConfig />} />
             <Route path="reports" element={<AdminReports />} />
-            <Route path="settings" element={<AdminSettings />} />
+            <Route path="settings" element={<AdminSettingsRouteGuard />}>
+              <Route index element={<AdminSettings />} />
+            </Route>
             <Route path="profile" element={<Profile />} />
             </Route>
             </Route>

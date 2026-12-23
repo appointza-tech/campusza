@@ -1,14 +1,14 @@
 # Campusza — Business rules by screen
 
 > **Living document.** When you change a feature, workflow, or validation rule, update the matching section here in the same change.  
-> Last updated: 2026-12-07
+> Last updated: 2026-12-23
 
 ---
 
 ## Screens by role (navigation)
 
-Source of truth for sidebar: `school-hub/src/config/navigation.tsx`.  
-Routes: `school-hub/src/App.tsx`.
+Source of truth for sidebar: `frontend/src/config/navigation.tsx`.  
+Routes: `frontend/src/App.tsx`.
 
 ### Login redirect (`/signin`)
 
@@ -39,7 +39,7 @@ Routes: `school-hub/src/App.tsx`.
 | **College** | Next semester | `/admin/academic-progress` | Move a batch to the next semester. |
 | Day plan | Period times | `/admin/bell-schedule` | Set period start and end times before the timetable. |
 | Day plan | Class timetable | `/admin/schedule` | Weekly class grid, leave, and substitutes. |
-| Day plan | Holidays | `/admin/school-calendar` | Closed days and half days for a term. |
+| Day plan | Holidays | `/admin/calendar` | Closed days and half days for a term. Old `/admin/school-calendar` redirects here. |
 | **Exams** | Exams | `/admin/exams` | Series, sessions, seating |
 | **Exams** | Marks | `/admin/exam-marks` | Class registers & publish |
 | **Exams** | Approvals | `/admin/approvals` | Submitted class registers awaiting owner Approve |
@@ -47,7 +47,7 @@ Routes: `school-hub/src/App.tsx`.
 | Daily work | Homework | `/admin/homework` | |
 | More | Notices | `/admin/notifications` | Messages for everyone, staff, or students. |
 | More | Download | `/admin/reports` | School: one Excel file per academic year. College: one Excel file after a course duration is complete. |
-| More | Settings | `/admin/settings` | **`admin` only** |
+| More | Settings | `/admin/settings` | **`admin` only**. `admin_staff` is sent back to the dashboard if they open this URL. |
 | More | My Profile | `/admin/profile` | Also in user dropdown |
 
 **Routes without sidebar** (direct URL / in-app links)
@@ -118,7 +118,7 @@ Routes: `school-hub/src/App.tsx`.
 
 **Rules:**
 - **Default (one login per student):** Student admission creates **`users.role = student`** (mobile + DOB). The same login opens the **student app** or **parent (guardian) view** on `/signin` → **Student & parent** (mobile + DOB). Parent APIs accept **`student`** role for the user’s own **`profile_id`** (that student only).
-- **Optional legacy:** Separate **`users.role = parent`** (email + password via **Staff** tab) with **`parent_student_links`** for multiple children — student detail → **Parent access** tab.
+- **Optional legacy:** Separate **`users.role = parent`** (email + password via **Staff** tab) with **`parent_student_links`** for multiple children — student detail → **Parents** tab → **Parent portal access**.
 - Linked-child APIs: legacy parents need an **active link** per child; student-log-in guardians are scoped to **self** only.
 - Server resolves parent from **session email** + org; validates **`studentid`** against links — never trusts client user ids.
 - Notices: same feed as students (**`all`** + **`student`** audience). Fees: **read-only** active **`student_fees`** lines + profile plan; no payments.
@@ -287,10 +287,11 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **URL:** `/admin/terms` redirects to **`/admin/settings?tab=references&ref=terms`**.
 - **Purpose:** Academic terms are created on **Settings → References → Academic terms** (same `terms` table as before).
 
-### `/admin/school-calendar`
+### `/admin/calendar`
 - **Who:** Admin
 - **Purpose:** Per-term calendar: closed days, half-days, weekly patterns.
-- **Rules:** Day types: `open`, `closed`, `half_day`. Used to constrain attendance and school-day logic. The term list shows **every** term, not only the sidebar year, and the year is shown by name (for example Term 1 (2026-2027)). The term that contains today opens first. Sunday closed, Saturday half day, and a dated holiday show on that term.
+- **URL:** `/admin/school-calendar` redirects to `/admin/calendar`.
+- **Rules:** Day types: `open`, `closed`, `half_day`. Exam scheduling blocks closed days and limits half-day end times. Attendance screens show a closed-day or half-day notice for the selected date; marking is still allowed for a special session. The term list shows **every** term, not only the sidebar year, and the year is shown by name (for example Term 1 (2026-2027)). The term that contains today opens first. Sunday closed, Saturday half day, and a dated holiday show on that term.
 
 ### `/admin/notifications`
 - **Who:** Admin, admin_staff
@@ -322,9 +323,10 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 - **Rules:** Fee **Assign to students** creates one **`student_fees`** row per current enrollment in that class (`GenerateForClass`); skips duplicate active title+year+term. Config **Archive** is soft delete (`is_active`).
 
 ### `/admin/settings`
-- **Who:** Admin
+- **Who:** Admin only. `admin_staff` does not see Settings in the sidebar, and opening `/admin/settings` returns them to `/admin`. Settings page reads and writes (branding, admission series, half-day exam end) require the owner `admin` role.
 - **Purpose:** Organization settings and reference values.
 - **Rules:**
+  - **Notifications** tab explains where messages are sent: in-app notices on `/admin/notifications`, fee reminders on `/admin/fees`, and password/invite email from server mail settings. There are no saved on/off preference switches.
   - **General → Admission Number Series:** configure **prefix**, **next series number**, **suffix**, digit **padding**, and **auto-generate on add**.
   - **General → School information:** load/save org **name**, contact, address from `organizations`; **school logo** via **Upload logo** (`organization_assets`, kind `logo`, stored as **`logo_asset_id`**). Preview uses asset download URL. Max **25 MB**, images only.
   - **Brand color:** click the logo preview (or use the color picker / hex field) to set **`brand_primary_color`** (`#RRGGBB`). Saved with **Save school information**. Drives **primary**, **accent**, gradients, shadows, sidebar, and **student bottom navigation** on all student routes.
@@ -354,7 +356,9 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Single **roster** view with year/class filters (no Fees / promotion / transfer tabs on this page — use **`/admin/fees`**, **`/admin/promotion`**, and student **History** tab).
   - The list is **50 students at a time** for the sidebar academic year (server `academicyear` filter). Changing the sidebar year **resets the class filter and refetches immediately**. A page-local **This year / All years** toggle passes `listallyears` to list current enrollments across all years (and exposes all classes/sections in the class filter) without clearing the sidebar year. Search by name, student number, or class runs on the server. **Previous** and **Next** move the page. The count is everyone who matches, including students on other pages. Address, medical notes, and photo stay on the open student.
   - Saving the student **profile** does not change class or academic year; placement updates only through enrollment APIs (promote / transfer / **re-admission**).
-  - **Re-admission:** `POST …/StudentEnrollment/ReEnrollStudent` for students with status **transferred** or **inactive** and no current enrollment (reuse same student id and admission number).
+  - **Parents** tab stores father, mother, and guardian contact details. Below that, **Parent portal access** creates or links a legacy parent email account for multi-child sign-in. The default family login remains the student mobile.
+  - Search on the roster also lists matching **former students** (`transferred` or `inactive`) so they can be opened after they leave the current-enrollment list.
+  - **Re-admission:** On Overview, a student with status **transferred** or **inactive** and no current enrollment can be re-admitted into a class. This calls `POST …/StudentEnrollment/ReEnrollStudent` and reuses the same student id and admission number. Opening that student by id still works after they left school.
 
 ### `/admin/fees`
 - **Who:** Admin, admin_staff
@@ -417,7 +421,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Rejected** if the student already has a current enrollment or is not in an eligible status.
   - Audit: new enrollment **`created_by` / `created_at`**; **`student_promotions`** row with existing type **`promoted`** and notes prefixed **Re-admission** (no new promotion_type). Optional **`reenrolledby`** and notes on the request.
   - Entire operation is **transactional** (rolls back on failure; respects one-current-enrollment index).
-  - UI: call API from admin student workflows when built; no dedicated re-admission screen required in this phase.
+  - UI: Admin Students search → open the former student → **Overview** → **Re-admit student**.
 
 ### `/admin/staff`
 - **Who:** Admin
@@ -488,7 +492,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 ### `/admin/attendance`
 - **Who:** Admin
 - **Purpose:** View/manage attendance across school.
-- **Rules:** **Academic year** from admin sidebar is sent as `academicyear` on attendance **Select**. The server uses that id (and the matching year name) to return **current students** enrolled in that year and **staff** linked to classes in that year, including people with no mark yet. Class filter lists classes for that year only. Dates formatted consistently (en-GB). School calendar enforcement planned/extend as needed. The daily register still stores each day for one class and one date. Marking, changing, or clearing a student's day updates that student's saved total (days marked, and days present including late).
+- **Rules:** **Academic year** from admin sidebar is sent as `academicyear` on attendance **Select**. The server uses that id (and the matching year name) to return **current students** enrolled in that year and **staff** linked to classes in that year, including people with no mark yet. Class filter lists classes for that year only. Dates formatted consistently (en-GB). The selected date shows a closed-day or half-day notice from `/admin/calendar`. Past-day lock uses the organisation local date. The daily register still stores each day for one class and one date. Marking, changing, or clearing a student's day updates that student's saved total (days marked, and days present including late).
   - **This Week's Attendance** uses Mon–Sun (Asia/Kolkata calendar dates) via one date-range attendance select scoped by academic year (class filter on the client). The daily register still uses the single-day roster path. **Mark All Present** merges saved records by person without clearing other classes/sections on the same date, updates the matching day bar immediately, reconciles with the server, and reports save failures.
 
 ### `/admin/homework`
@@ -508,7 +512,8 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - **Publish exam dates** is the primary Exams action: from Draft with sessions it schedules then publishes; from Scheduled it publishes. Greyed out until at least one session exists (tooltip explains why). Save and publish show a spinner and stay disabled until the request settles. **Publish results** on Marks publishes series results after registers are approved.
   - Publishing exam dates sets all non-cancelled sessions in the series to **Published** (students only see published series + published sessions).
   - Sessions support **multiple classes** on one sitting (combined exam).
-  - Subject must be allowed for each attached class (grade metadata + class subjects).
+  - Subject must be allowed for each attached class (grade metadata + class subjects). College gaps link to `/admin/courses`.
+  - **Publish exam dates** stays available on the series list while status is **Scheduled**. Session editing is allowed only while the series is Draft or Scheduled.
   - **School calendar:** `closed` days block exams; **half_day** allows exams only until the configured latest end time (`organizations.settings` → `{ "exams": { "halfDayLatestEnd": "12:00:00" } }`, default `12:00:00`). Policy text is returned on `GetAdminExamsPage` for admins.
   - **Student overlap:** saving or validating detects the same student (current enrollments across attached classes) with overlapping exam times on the same date.
   - Organization scope enforced server-side (`OrganizationIdResolver`); do not trust client org IDs alone.
@@ -607,7 +612,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
   - Left panel = class list; right panel = tabs (**Attendance** | **Homework**) for the **active class**.
   - One **date** control applies to both tabs (today shortcut available).
   - URL: `?classId=` and `?tab=attendance|homework` (Homework nav links to `?tab=homework`).
-  - Attendance: mark present/absent/late per student; past dates read-only.
+  - Attendance: mark present/absent/late per student; past dates read-only. A closed-day or half-day notice appears when the selected date is not a full school day.
   - Homework: add/edit/delete for **selected class** on selected date (timetable slot or class fallback).
 
 ### `/staff/attendance`
@@ -729,7 +734,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 ## Parent
 
-**Portal status:** **MVP live** — `/parent/*` (including `/parent/schedule` + `/parent/timetable` and `/parent/results` + `/parent/exam-results` route aliases), Student & parent tab on `/signin`, APIs under `api/campusza/Parent` and `GetParent*Page`. `ParentPageService` delegates homework, timetable, exam timetable, and fees to internal org-verified helpers after checking caller + child link (`RequireParentApiAsync` + `RequireLinkedStudentAsync`), and `useParentStudent` / `auth-session` clear stale child IDs on session changes so background requests never fail with `Sign-in email is required` or `You are not authorized for this student`. Link management on **`/admin/students/:id`** → **Parent access** tab.
+**Portal status:** **MVP live** — `/parent/*` (including `/parent/schedule` + `/parent/timetable` and `/parent/results` + `/parent/exam-results` route aliases), Student & parent tab on `/signin`, APIs under `api/campusza/Parent` and `GetParent*Page`. `ParentPageService` delegates homework, timetable, exam timetable, and fees to internal org-verified helpers after checking caller + child link (`RequireParentApiAsync` + `RequireLinkedStudentAsync`), and `useParentStudent` / `auth-session` clear stale child IDs on session changes so background requests never fail with `Sign-in email is required` or `You are not authorized for this student`. Link management on **`/admin/students/:id/parents`** → **Parent portal access**.
 
 ---
 
@@ -752,6 +757,7 @@ Shared backend rules (`DashboardRules` / `DashboardInsightService`). Dates use *
 
 | Date | Area | Change |
 |------|------|--------|
+| 2026-12-23 | Cross-screen fixes | College exam planner links go to `/admin/courses`. Settings is owner-admin only. Notifications tab describes real notice and fee-reminder paths. Parents tab can link legacy parent accounts. Former students can be found and re-admitted. Attendance warns on closed/half days and uses org-local today. Holidays route documented as `/admin/calendar`. Scheduled exam series can publish dates from the list. |
 | 2026-12-05 | UX pass (P1–P3) | **Approvals:** `/admin/approvals` + sidebar link; Submit marks / Approve on Marks; owner publish auto-approves complete registers; friendly class labels (no GUIDs). **Timetable:** teacher optional (“Not assigned yet”), class room prefilled, missing-field list. **Classes/rooms:** room reuse allowed, Not set + inline + New room, capacity blank by default; cards show Teacher or Mentor only with “Not assigned”; Students enrolled. **Exams:** past series → Completed; hide Publish exam dates after published; Marks status Dates/Results published. **Students:** add-form defaults current year, gender required, next roll; Import students link. **Fees:** reminder posts guardian notices; receipt PDF + roll + cashier name. **Notices:** Guardians audience + edit posted notices. **Parent/student:** upcoming exams filter; PIN confirm + trivial block; Forgot PIN link; parent greeting Parent of child; schedule empty state; skeletons; leave link `?tab=leave`; promotion Select a class / disable Run until selected. |
 | 2026-12-04 | Polish fixes (11 items) | Class timetable hides bell-schedule warning once periods exist and notes bell times are optional; Add Schedule de-duplicates subjects by name and keeps pre-filled day/time editable; `ClassStaffPicker` shows clean staff names without raw numbers; Parent Fee tile displays due balance (e.g. `INR 600 due`) and Parent Attendance tile is labeled `Last 30 days`; `/student/profile` displays student Attendance % and days; Admin Fees Receipts loads immediately on open; Staff Dashboard `Next Class In` falls back to the next upcoming slot (e.g. `Mon 8:00 AM`); `StaffClassAttendanceSection` counts saved rows separately from unsaved selections and shows `Attendance saved` toasts consistently; staff email is read-only on `/staff/profile` (client + server). |
 | 2026-12-04 | School & college fixes (16 items) | **Auth/URLs/Org scope:** `User/CheckMobile` lets returning students/guardians sign in with mobile + PIN (with DOB/PIN toggle and clearer mismatch errors); `EmailService.ResolveFrontendBaseUrl` resolves public URL from config/request host instead of localhost; `useOrgType` skips `/college/Institution` while signed out and `CheckSignInEmail` supplies account org type cleanly. **Staff leave & timezone:** `StaffLeave` nullable DTO + `applieddate` / academic-year fallback fix `400` validation errors with field-level errors; org registration & `ExamOrganizationTimeService` standardize on `Asia/Kolkata` (`Next class in`, attendance dates, notices); `AttendanceCompletionRules` requires saved `attendanceid` + non-blank status. **Teacher UX & rooms:** Staff classes & timetable resolve room UUIDs to `school_rooms.name`; zero-class empty state says `"You have no classes yet. Your admin needs to assign you."`; `AdminClasses` removes duplicate plain-text Teacher box and uses Semester/Section wording in college mode; college setup wizard defaults semester dates; `StaffNotifications` supports teacher class notices; `Profile` allows teachers to edit name, phone, and photo; `StaffStudents` hides student phone numbers and admin-only add/edit/promote/transfer controls. **Fees/Attendance/Results/Schedule:** Added searchable Admin Receipts table (`FeeBilling/Receipts`) and student/parent payment history & View/Download receipts (`StudentFeeSummaryHelper` + `FeeBilling/Receipt` ownership check); attendance `%` computes from any recorded days (`>= 1` record) and normalizes `REF_ATT_STAT_*` codes; Marks register shows helpful admin link / teacher prompt when sessions are missing; `resolveGradePeriodsForClass` matches grades by ID/name/code/semester; Student/Parent results show `"No results published yet."`; Parent greeting adapts to local time. |

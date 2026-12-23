@@ -167,12 +167,13 @@ class StudentService {
         };
     }
 
-    public async getAll(): Promise<Student[]> {
+    public async getAll(options?: { includeInactive?: boolean }): Promise<Student[]> {
         const response = await apiClient.post<ActionRes<any[]>>(`${this.endpoint}/Select`, {
             item: {
                 organizationid: this.getOrganizationId(),
                 // Do not filter by students.status — DB often has empty/reference values; is_active is enforced server-side.
                 status: '',
+                includeinactive: options?.includeInactive === true,
             }
         });
         return response.data.item.map((item) => this.mapFromServer(item));
@@ -193,11 +194,13 @@ class StudentService {
         const response = await apiClient.post<ActionRes<any[]>>(`${this.endpoint}/Select`, {
             item: {
                 id: id,
-                organizationid: this.getOrganizationId()
+                organizationid: this.getOrganizationId(),
+                includeinactive: true,
             }
         });
-        // Select returns a list, take the first one
-        return this.mapFromServer(response.data.item[0]);
+        const row = Array.isArray(response.data.item) ? response.data.item[0] : null;
+        if (!row) throw new Error("Student not found");
+        return this.mapFromServer(row);
     }
 
     public async create(student: Partial<Student>): Promise<Student> {

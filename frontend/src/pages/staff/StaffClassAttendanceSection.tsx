@@ -21,6 +21,7 @@ import { describeApiError } from "@/utils/api-error";
 import { isPastDateYmd, localDateYmd } from "@/utils/date";
 import { cn } from "@/lib/utils";
 import { useOrgType } from "@/hooks/use-org-type";
+import { AttendanceClosedDayNotice } from "@/components/attendance/AttendanceClosedDayNotice";
 
 type AttendanceStatusValue = "present" | "absent" | "late";
 
@@ -367,6 +368,7 @@ export function StaffClassAttendanceSection({
             <SummaryPill label="Unsaved" value={pendingSelectionCount} tone="amber" />
           ) : null}
         </div>
+        <AttendanceClosedDayNotice date={activeDate} />
       </CardHeader>
 
       <CardContent className="pt-0">

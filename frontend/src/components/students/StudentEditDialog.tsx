@@ -37,6 +37,8 @@ import { StudentEditDocumentsSection } from "@/components/students/StudentEditDo
 import { StudentEditOverviewSection } from "@/components/students/StudentEditOverviewSection";
 import { StudentEditAttendanceSection } from "@/components/students/StudentEditAttendanceSection";
 import { StudentEditResultsSection } from "@/components/students/StudentEditResultsSection";
+import { ReAdmitStudentPanel } from "@/components/students/ReAdmitStudentPanel";
+import { ParentStudentLinksPanel } from "@/components/parent/ParentStudentLinksPanel";
 import { isStudentEditTab, type StudentEditTab } from "@/components/students/student-edit-tabs";
 import { classDisplayName, readablePart, shortYear } from "@/utils/class-label";
 import { formatIndiaDob, formatIndiaDobInput, parseIndiaDob } from "@/utils/date";
@@ -89,6 +91,8 @@ type StudentEditDialogProps = {
   /** URL-synced tab (`/admin/students/:id/:tab`) */
   activeTab?: StudentEditTab;
   onTabChange?: (tab: StudentEditTab) => void;
+  /** Admin student page: re-admission and legacy parent-account linking. */
+  adminTools?: boolean;
 };
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"];
@@ -103,6 +107,7 @@ export function StudentEditDialog({
   variant = "dialog",
   activeTab: activeTabProp,
   onTabChange,
+  adminTools = false,
 }: StudentEditDialogProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -328,7 +333,16 @@ export function StudentEditDialog({
             </TabsList>
 
       <div className="flex-1 overflow-y-auto py-4 min-h-[320px] max-h-[calc(100vh-16rem)]">
-              <TabsContent value="overview" className="mt-0">
+              <TabsContent value="overview" className="mt-0 space-y-4">
+                {adminTools ? (
+                  <ReAdmitStudentPanel
+                    studentId={studentInternalId}
+                    studentStatus={student.status}
+                    hasCurrentEnrollment={Boolean(enrollment.enrollmentId)}
+                    isCollege={isCollege}
+                    onReAdmitted={() => onSaved?.()}
+                  />
+                ) : null}
                 <StudentEditOverviewSection
                   studentId={studentInternalId}
                   enabled={open}
@@ -580,6 +594,7 @@ export function StudentEditDialog({
                     />
                   </div>
                 </div>
+                {adminTools ? <ParentStudentLinksPanel studentId={studentInternalId} /> : null}
               </TabsContent>
 
               <TabsContent value="address" className="mt-0 space-y-3">

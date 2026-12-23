@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { 
   School,
@@ -886,40 +885,29 @@ const AdminSettings = () => {
                   <Bell className="w-5 h-5 text-primary" />
                   Notification Preferences
                 </CardTitle>
-                <CardDescription>Manage how you receive notifications</CardDescription>
+                <CardDescription>How notices and reminders reach people in this school or college</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">Email Notifications</div>
-                    <div className="text-sm text-muted-foreground">Receive updates via email</div>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">Attendance Alerts</div>
-                    <div className="text-sm text-muted-foreground">Get notified about low attendance</div>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">New Enrollment Alerts</div>
-                    <div className="text-sm text-muted-foreground">Notify when new students enroll</div>
-                  </div>
-                  <Switch defaultChecked />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">Report Reminders</div>
-                    <div className="text-sm text-muted-foreground">Monthly report generation reminders</div>
-                  </div>
-                  <Switch />
-                </div>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Delivery is controlled by the screens that send each message.
+                </p>
+                <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-2">
+                  <li>
+                    In-app notices are posted on{" "}
+                    <Link to="/admin/notifications" className="font-medium underline underline-offset-2">
+                      Notices
+                    </Link>
+                    .
+                  </li>
+                  <li>
+                    Fee due reminders are sent from{" "}
+                    <Link to="/admin/fees" className="font-medium underline underline-offset-2">
+                      Fees → Dues & Reminders
+                    </Link>
+                    .
+                  </li>
+                  <li>Password and invite emails follow the mail settings on the server.</li>
+                </ul>
               </CardContent>
             </Card>
           </TabsContent>

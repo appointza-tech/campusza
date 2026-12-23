@@ -6,6 +6,7 @@ import {
   getDefaultHomePath,
   isSuperAdminFromStorage,
   mustChooseSecret,
+  normalizeSessionRole,
   readAuthSessionOrClear,
   sessionMatchesRoles,
   stripClosedScreen,
@@ -51,6 +52,15 @@ export function RequireAuth({ allowedRoles }: RequireAuthProps) {
     return <Navigate to={getDefaultHomePath(session.role)} replace />;
   }
 
+  return <Outlet />;
+}
+
+/** Settings stays owner-admin only; admin_staff is sent back to the dashboard. */
+export function AdminSettingsRouteGuard() {
+  const session = readAuthSessionOrClear();
+  if (session && normalizeSessionRole(session.role) !== "admin") {
+    return <Navigate to="/admin" replace />;
+  }
   return <Outlet />;
 }
 

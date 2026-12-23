@@ -189,6 +189,7 @@ const AdminStudents = () => {
   const [filterClassId, setFilterClassId] = useState<string>("all");
   /** Page-local: empty academicyear when true (does not clear sidebar year). */
   const [listAllYears, setListAllYears] = useState(false);
+  const [formerStudents, setFormerStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingStudent, setSavingStudent] = useState(false);
   const [classOptions, setClassOptions] = useState<Class[]>([]);
@@ -262,6 +263,43 @@ const AdminStudents = () => {
       setLoading(false);
     }
   }, [toast, yearScopeReady, appliedSearch, filterClassId, page, selectedYearId, listAllYears]);
+
+  useEffect(() => {
+    const query = appliedSearch.trim().toLowerCase();
+    if (!query) {
+      setFormerStudents([]);
+      return;
+    }
+    let cancelled = false;
+    void studentService
+      .getAll({ includeInactive: true })
+      .then((rows) => {
+        if (cancelled) return;
+        const matches = rows.filter((student) => {
+          const status = String(student.status || "").trim().toLowerCase();
+          if (status !== "transferred" && status !== "inactive") return false;
+          const haystack = [
+            student.fullName,
+            student.firstName,
+            student.lastName,
+            student.studentId,
+            student.phone,
+            student.email,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return haystack.includes(query);
+        });
+        setFormerStudents(matches.slice(0, 10));
+      })
+      .catch(() => {
+        if (!cancelled) setFormerStudents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedSearch]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -853,6 +891,35 @@ const AdminStudents = () => {
                 </div>
               </CardContent>
             </Card>
+
+            {formerStudents.length > 0 ? (
+              <Card className="shadow-lg border-border/50">
+                <CardHeader>
+                  <CardTitle className="font-display">Former students</CardTitle>
+                  <CardDescription>
+                    These students transferred out or left school. Open a record to re-admit them with the same admission number.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {formerStudents.map((student) => (
+                    <button
+                      key={student.id}
+                      type="button"
+                      className="flex w-full items-center justify-between rounded-md border px-3 py-2 text-left hover:bg-muted/50"
+                      onClick={() => navigate(studentEditPath(student.id, "overview"))}
+                    >
+                      <span>
+                        <span className="font-medium">
+                          {student.fullName || `${student.firstName} ${student.lastName}`.trim()}
+                        </span>
+                        <span className="ml-2 text-sm text-muted-foreground">{student.studentId}</span>
+                      </span>
+                      <span className="text-xs capitalize text-muted-foreground">{student.status}</span>
+                    </button>
+                  ))}
+                </CardContent>
+              </Card>
+            ) : null}
 
             <Card className="shadow-lg border-border/50">
               <CardHeader>
